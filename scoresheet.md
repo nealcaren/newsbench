@@ -39,7 +39,7 @@
 | gemma-3-27b-it | newspaper-ocr | DocLayout | 0.870 | 0.851 | 0.966 | 0.943 | 0.074 | 3.4% | 7.2% | 4.1% | 0.43 | 19 |
 | res-tess-resid | newspaper-ocr | PaddleX | 0.865 | 0.841 | 0.943 | 0.902 | 0.038 | 8.2% | 4.9% | 10.4% | 0.00 | 19 |
 | ll-asyolo-pvl | newspaper-ocr | AS-YOLO | 0.795 | 0.778 | 0.924 | 0.922 | 0.127 | 11.5% | 3.1% | 2.0% | 0.00 | 19 |
-| gemini-3.5-flash-lite | newspaper-ocr | none | 0.767 | 0.754 | 0.831 | 0.847 | 0.080 | 25.9% | 1.5% | 2.5% | 2.88 | 19 |
+| gemini-3.5-flash-lite | newspaper-ocr | none | 0.767 | 0.754 | 0.831 | 0.847 | 0.079 | 25.9% | 1.5% | 2.5% | 2.88 | 19 |
 | tesseract-default | newspaper-ocr | AS-YOLO | 0.621 | 0.606 | 0.684 | 0.715 | 0.093 | 39.7% | 0.6% | 8.3% | 0.00 | 19 |
 | ll-asyolo-tess | newspaper-ocr | AS-YOLO | 0.620 | 0.604 | 0.687 | 0.711 | 0.091 | 39.5% | 0.7% | 9.0% | 0.00 | 19 |
 | tesseract | newspaper-ocr | none | 0.619 | 0.608 | 0.848 | 0.831 | 0.212 | 21.3% | 1.6% | 10.5% | 0.00 | 19 |
