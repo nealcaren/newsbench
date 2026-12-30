@@ -100,6 +100,25 @@ ranking does not change. The original volunteer text (gold v1) is kept as a scor
 `bowF1` 0.995 against the corrected gold, the size of the correction. Over all 19 it
 drops to 0.971, because v1 lacks the text later restored on two pages.
 
+### Second round of corrections (2026-12)
+
+Comparing the text with newer OCR runs turned up 279 more suspected errors. The ones that
+held up became 211 review cards, plus 17 for words the comparison had missed. A person
+reviewed them against crops of the scan and accepted 219. Rows `N001`–`N211` (first set) and
+`Q001`–`Q017` (second set) in [`gold-errata.csv`](gold-errata.csv) list each change and why
+it was proposed. One proposal was turned down and eight are undecided, so those spots are
+unchanged.
+
+**Cut-off text.** On `mss3413201856-40` a black scan edge hides the start of every line in
+the first column. The volunteer had filled in the hidden words in the first three articles,
+while the text restored later kept only visible letters. The whole column now follows one
+rule: a letter stays only if part of it shows and it is clear which letter it is. Some lines
+there end in a hyphen whose other half is hidden, so the scorer joins it to the next
+visible fragment (`Sar-` / `The`), in the gold and in any output that copies the page exactly.
+
+Effect: complete systems' `overall` moves by 0.001 or less. The original volunteer text
+(gold v1) goes from 0.971 to 0.970.
+
 ## Files
 
 ```
