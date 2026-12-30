@@ -11,6 +11,8 @@ LLM backends can be compared on accuracy AND price at once.
 Quality columns mirror score.py (order-sensitive `overall`=1-CER, order-robust
 `chrF`/`bowF1`, `gap`=bowF1-overall). `cased`=1-CER keeping case AND punctuation,
 which `overall` drops — the honest gap for engines that get case/punctuation right.
+`respell`/`fill` = share of odd printed spellings / cut-off words the system silently
+turned into ordinary words instead of copying the print (see score_corrections.py).
 Cost columns are blank for local baselines
 with no `_cost.json`. Scores are over the non-excluded pages (see newsbench.csv).
 """
@@ -18,6 +20,7 @@ import argparse, csv as csvmod, json, re
 from pathlib import Path
 from score import (cer, cer_cased, chrf, bow_f1, word_error_kinds, load_text,
                    load_tiers, load_excludes, REF, RESULTS)
+import score_corrections
 
 
 def config_of(name: str) -> str:
@@ -134,19 +137,24 @@ def main():
     args = ap.parse_args()
 
     tiers, excludes = load_tiers(), load_excludes()
-    rows = [r for f in sorted(RESULTS.glob("*"))
-            if f.is_dir() and not f.name.startswith("_") and (r := score_folder(f, tiers, excludes))]
+    gold = score_corrections.load_gold()
+    rows = []
+    for f in sorted(RESULTS.glob("*")):
+        if f.is_dir() and not f.name.startswith("_") and (r := score_folder(f, tiers, excludes)):
+            r.update(score_corrections.sheet_columns(f, *gold))
+            rows.append(r)
     # Runs that skipped scored pages aren't comparable (they dodge the hardest ones), so
     # complete runs rank first and partial runs follow in their own block.
     full = max((r["n"] for r in rows), default=0)
     rows.sort(key=lambda r: (r["n"] < full, -r["overall"]))
 
     cols = ["model", "harness", "region", "overall", "cased", "chrF", "bowF1", "gap",
-            "missing", "duplicate", "novel", "cost_per_100", "n"]
+            "missing", "duplicate", "novel", "respell", "fill", "cost_per_100", "n"]
     hdr = ["model", "harness", "region", "overall", "cased", "chrF", "bowF1", "gap",
-           "miss", "dup", "novel", "$/100pg", "n"]
+           "miss", "dup", "novel", "respell", "fill", "$/100pg", "n"]
     specs = {"overall": ".3f", "cased": ".3f", "broadsheet": ".3f", "page": ".3f", "chrF": ".3f",
              "bowF1": ".3f", "gap": ".3f", "missing": ".1%", "duplicate": ".1%", "novel": ".1%",
+             "respell": ".1%", "fill": ".1%",
              "cost": ".4f", "cost_per_100": ".2f", "tok_out": "d", "n": "d"}
 
     def render_row(r):

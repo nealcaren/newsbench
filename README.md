@@ -53,6 +53,7 @@ pip install -r requirements.txt   # rapidfuzz (fast); scipy for score.py --align
 |:---|:---|
 | `score.py` | Per-model quality table: `overall` (1 − CER), `cased`, `chrF`, `bowF1`, and the reading-order `gap`. `--aligned` adds block-aligned CER. |
 | `scoresheet.py` | Combined sheet — quality + cost + speed, one row per `ocr-results/` folder. `--csv` writes `scoresheet.md` / `scoresheet.csv`. |
+| `score_corrections.py` | Silent corrections: how often a system "fixes" the print instead of copying it. `--examples <model>` lists each one. |
 | `score_order.py` | Word-level recall/precision + ordering-gap breakdown. |
 | `run_newspaper_ocr.py` | Runner that drives the [`newspaper-ocr`](https://github.com/nealcaren/newspaper-ocr) pipeline over `images/`. |
 
