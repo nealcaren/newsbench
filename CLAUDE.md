@@ -20,6 +20,8 @@ pip install -r requirements.txt   # rapidfuzz (fast), scipy (only for --aligned)
 python score.py            # main table (auto-discovers every ocr-results/<model>/ folder)
 python score.py --aligned  # + block-aligned CER (slower, char-level, order-removed)
 python score_order.py      # word-level recall/precision + ordering-gap breakdown
+python score_corrections.py  # misprints silently fixed / cut-off words filled in
+python -m pytest tests     # tests for score_corrections.py
 ```
 
 Scoring is stdlib-only (rapidfuzz/scipy just make it faster/richer). The `run_*ocr.py`

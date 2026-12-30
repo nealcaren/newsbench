@@ -129,6 +129,8 @@ ocr-results/       one folder per system: <model-name>/<id>.txt
 run_newspaper_ocr.py   runner for the newspaper-ocr pipeline
 score.py           scorer (recognition + reading-order metrics)
 scoresheet.py      combined score sheet (quality + cost + speed), one row per folder
+score_corrections.py   silent corrections: misprints respelled, cut-off words completed
+data/              word list for score_corrections.py (SCOWL)
 score_order.py     detailed order-sensitive vs order-free word breakdown
 ```
 
@@ -153,6 +155,32 @@ Metrics reported per model in `ocr-results/`:
 | `chrF` | character n-gram F-score (n=1..6, β=2) | robust |
 | `bowF1` | bag-of-words F1 (page as a multiset of tokens) | **free** |
 | `gap` | `bowF1 − overall` = the reading-order / segmentation penalty | — |
+
+**Silent corrections** (`respell` and `fill` in the scoresheet, from
+`score_corrections.py`). The gold keeps what is printed, misprints included, so a system
+that writes "willing" for a printed "wiliing" is wrong here even though its text reads
+better. The other metrics can't tell that apart from an ordinary misreading. These two
+rates can, on a fixed set of words picked from the gold alone:
+
+- `respell`: 366 odd spellings, meaning printed words that aren't in the dictionary but are
+  a letter or two from one that is (misprints, dialect, old spellings). The rate is the
+  share the system turned into a dictionary word.
+- `fill`: 233 words at a cut-off line edge, on `mss3413201856-40` (left side) and
+  `mss3413201856-23` (right side). The rate is the share the system completed into a longer
+  known word. Because the position marks the word, this includes fragments that are words
+  themselves, such as "resident" for "President". Elsewhere on a page those are not counted.
+
+Both are shares of the target words found in the system's text by their neighbors, so
+reading order doesn't matter. The scoresheet leaves a cell blank when fewer than half were
+found. Limits: a system can land on a real word by misreading, so compare with the Tesseract
+rows, which sit at 0–2%. `fill` rests on two pages, and a system may have seen part of a
+letter the gold leaves out. Unknown capitalized words are mostly names, so they count only
+when they are long and one letter off. A misprint that is itself a dictionary word
+("form" for "from") is missed. A gold typo looks like a misprint, so a word that nearly
+every system "fixes" is worth checking against the scan.
+
+The dictionary is SCOWL up to size 70, all spelling variants (`data/`, license included),
+plus names the gold prints at least twice.
 
 **Why more than one number.** Plain CER is a global sequence edit distance: a page whose
 words are all correct but whose articles are in the wrong order is penalised almost as
