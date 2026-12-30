@@ -87,13 +87,16 @@ scoresheet as not comparable.
 
 ## The gold is corrected — edit it carefully
 
-The scored pages' volunteer text was corrected against the scans (269 edits, Oct 2026).
+The scored pages' volunteer text was corrected against the scans (269 edits, Oct 2026;
+219 more, Dec 2026).
 Every edit is in `docs/gold-errata.csv`; every candidate checked, including the ones where
 the gold was right, is in `docs/gold-audit.csv`. Rules for any further change:
 
 - **Diplomatic standard**: the gold follows the print — period spellings (*defence*),
   dialect (*aout*), printer's misprints (*hnman*, *wiliing*) and printed numerals. Don't
   "fix" these; `gold-audit.csv` lists misprints already confirmed on the scan.
+- **Cut-off text**: keep a letter only if part of it shows on the scan and it is clear which
+  letter it is. Don't fill in hidden letters or words, however obvious.
 - Change the gold only after checking the scan, and add a row to `gold-errata.csv`.
 - The `txt/` files use **CRLF** line endings; read/write with `newline=""` to keep them.
 - Scoring joins line-end hyphens (`load_text` in `score.py`), so a line-end dash in the
