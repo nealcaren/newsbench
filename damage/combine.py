@@ -11,15 +11,20 @@ Combinations are picked on half of the sample boxes and reported on the other ha
 real boxes when --refs is given, so the numbers aren't flattered by the picking.
   read    surviving words read exactly      filled   destroyed words filled in
   blank   words left, on average, on a box with no print
+  unreadable with text   real boxes with no readable print that still get words
   rough read / rough invented    the same idea on the real boxes, per 100 printed words
 """
 import argparse, itertools, json
+from collections import Counter
 from pathlib import Path
 
 import numpy as np
 from rapidfuzz.distance import Levenshtein
 from score_damage import MARK, align, is_note, looped, plain, tok
 from score_rough import ref_words
+
+
+COUNTS = ("blank", "unreadable with text")        # shown as numbers, not shares
 
 
 def words_of(read):
@@ -44,13 +49,20 @@ def judge(words, hyp):
     return np.array(cls, dtype="U1")
 
 
-def agrees(base, other):
-    """Per base word: does the other read have it at the same place?"""
+def agrees(base, other, anywhere=False):
+    """Per base word: does the other read have it at the same place? With anywhere=True, a word of 3+
+    letters also counts if the other read has the very same word, not matched yet, elsewhere in the
+    box: docTR joins side-by-side columns into one line, so its order can differ from the base's."""
     ok = np.zeros(len(base), bool)
     if base and other:
         pair, _ = align([[w, "visible"] for w in base], other)
         for i, j in pair.items():
             ok[i] = Levenshtein.normalized_similarity(base[i], other[j]) >= .6
+        if anywhere:
+            left = Counter(other) - Counter(other[j] for i, j in pair.items() if ok[i])
+            for i, w in enumerate(base):
+                if not ok[i] and len(w) >= 3 and left[w] > 0:
+                    ok[i] = True; left[w] -= 1
     return ok
 
 
@@ -60,6 +72,8 @@ def main():
     ap.add_argument("--reads", type=Path, required=True)
     ap.add_argument("--refs", type=Path)
     ap.add_argument("--base", default="glm-ocr", help="model the losses are compared with")
+    ap.add_argument("--focus", metavar="HELPER", help="instead of picking, show every rule for the base "
+                    "with this helper, alone and beside each other one, on all boxes")
     a = ap.parse_args()
     S = [json.loads(l) for l in open(a.samples)]
     gold = {s["id"]: s["words"] for s in S}
@@ -94,10 +108,24 @@ def main():
                "blank": total[lost].mean()}
         if rough.any():
             out |= {"rough read": per("r")[rough].sum() / vis[rough].sum(),
-                    "rough invented": per("f")[rough].sum() / vis[rough].sum()}
+                    "rough invented": per("f")[rough].sum() / vis[rough].sum(),
+                    "unreadable with text": float((total[rough & (vis == 0)] > 0).sum())}
         return out
 
     pick, test, every = half == "pick", half == "test", np.ones(len(ids), bool)
+    if a.focus:
+        b, f = a.base, a.focus
+        loose = np.concatenate([agrees(W[b][i], W[f][i], True) for i in ids])
+        rows = [(f"{b} alone", np.ones(len(cls[b]), bool)), (f"+ {f}", vote[b, f]), (f"+ {f}, any place", loose)]
+        for h in M:
+            if h not in (b, f):
+                rows += [(f"+ {h}", vote[b, h]), (f"+ {h} or {f}", vote[b, h] | vote[b, f]),
+                         (f"+ {h} or {f}, any place", vote[b, h] | loose), (f"+ {h} and {f}", vote[b, h] & vote[b, f])]
+        out = [(n, measure(b, k, every)) for n, k in rows]
+        print("| rule | " + " | ".join(out[0][1]) + " |\n|" + "---|" * (len(out[0][1]) + 1))
+        for n, r in out:
+            print(f"| {n} | " + " | ".join(f"{v:.1f}" if c in COUNTS else f"{100 * v:.1f}%" for c, v in r.items()) + " |")
+        return
     combos = {}
     for b in M:
         combos[(b, (), 0)] = np.ones(len(cls[b]), bool)
@@ -130,7 +158,7 @@ def main():
     print(f"{len(combos)} combinations tried\n\n| how chosen | rule | " + " | ".join(cols) + " |\n|" + "---|" * (len(cols) + 2))
     for label, rule, r in show:
         print(f"| {label} | {rule} | " + " | ".join(
-            f"{r[c]:.1f}" if c == "blank" else f"{100 * r[c]:.1f}%" for c in cols) + " |")
+            f"{r[c]:.1f}" if c in COUNTS else f"{100 * r[c]:.1f}%" for c in cols) + " |")
 
 
 if __name__ == "__main__":
