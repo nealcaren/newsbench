@@ -5,8 +5,7 @@
  },
  "paddleocr-vl": {
   "hf": "PaddlePaddle/PaddleOCR-VL-1.6",
-  "prompt": "OCR:",
-  "serve": "--trust-remote-code"
+  "prompt": "OCR:"
  },
  "mineru": {
   "hf": "opendatalab/MinerU2.5-Pro-2605-1.2B",
