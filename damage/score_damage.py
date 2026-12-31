@@ -48,6 +48,9 @@ def is_note(body):
 
 
 def plain(text):
+    text = re.sub(r"^\s*```\w*\s*$", " ", text, flags=re.M)     # code fences, "```markdown"
+    # Chinese, Japanese, Korean and the like can't be print here: each pair of characters counts as one word
+    text = re.sub(r"[\u0400-\u06ff\u0900-\u0dff\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]{1,2}", " foreignword ", text)
     text = re.sub(r"<\|[^|<>\n]{1,20}\|>", " ", text)       # Surya's block labels and coordinates
     text = re.sub(r"<think>.*?</think>|<(img|script)\b[^>]*>", " ", text, flags=re.S)
     text = re.sub(r"!\[[^\]]*\]\([^)]*\)", " ", text)

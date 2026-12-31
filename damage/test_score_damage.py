@@ -89,3 +89,10 @@ def test_patches_read_one_at_a_time_are_not_guesses():
     assert (r["read"], r["filled"]) == (8, 0)
     assert score_box(box, "his men they went home rode away to camp")["filled"] <= 1
     assert score_box(box, "his men of rode away they went out to camp")["filled"] == 2
+
+
+def test_fences_and_foreign_script():
+    from score_rough import score
+    assert score("[gap]", "```markdown\n\n```")["invented"] == 0
+    assert score("[gap]", "\u65e5\u671f\u5e74\u6708")["invented"] == 2
+    assert score("[gap]", "[The text is extremely faint and cannot be made out]")["invented"] == 0
