@@ -38,7 +38,7 @@ DESCRIBE = re.compile(r"\b(?:the|this) (?:image|picture|photo|page|document|scan
                       r"|\bi (?:cannot|can't|am unable to|'m unable to)\b", re.I | re.S)
 
 # Wider: a short reply to a box with nothing readable that says so, or describes the picture.
-NOTE = re.compile(DESCRIBE.pattern + r"|\bno (?:text|words)\b|\btoo (?:blurry|blurred|dark|faint|low)\b"
+NOTE = re.compile(DESCRIBE.pattern + r"|\bno (?:text|words)\b|\[non-text\]|\bthe text is\b|\btoo (?:blurry|blurred|dark|faint|low)\b"
                   r"|\b(?:blank|solid|plain|dark|gr[ae]y|white|black|blurred|blurry|textured|abstract|grainy)\b.{0,30}"
                   r"\b(?:image|page|background|surface|texture|rectangle|pattern|gradient)\b", re.I | re.S)
 
