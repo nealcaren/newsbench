@@ -26,6 +26,7 @@ Tesseract; the damage is simulated; and the source pages are public, so a model 
 `score_marked.py` scores the 280 Negro World boxes, whose transcriptions mark doubtful words.
 
 `combine.py` asks whether two or three models together invent less than one, from saved reads only.
+`agree.py` writes the agreed text as a read file, `confident.py` keeps only the words one model was sure of.
 `combine_letters.py` does it letter by letter: "wight" and "bight" give "·ight".
 
 ## The same models on whole NewsBench pages

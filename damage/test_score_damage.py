@@ -115,3 +115,11 @@ def test_cut_at_the_loop():
     assert read("the mayor spoke " + "of the city " * 40)[:4] == ["the", "mayor", "spoke", "of"]
     assert len(read("the mayor spoke " + "of the city " * 40)) <= 7
     assert read("on may 10, 11 and 12 the mayor spoke") == "on may 10 11 and 12 the mayor spoke".split()
+
+
+def test_word_confidence():
+    from confident import confidences
+    toks = [["The", 0], [" may", -.1], ["or", -2], ["'s", 0], [" de", 0], ["-\n", 0], ["ceives", -1], [" us", 0]]
+    got = confidences({"text": "".join(t for t, _ in toks), "tokens": toks, "finish": "stop"})
+    assert [w for w, _ in got] == ["the", "mayors", "deceives", "us"]
+    assert [round(p, 2) for _, p in got] == [1, .14, .37, 1]

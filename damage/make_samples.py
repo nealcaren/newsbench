@@ -203,6 +203,7 @@ def main():
     ap.add_argument("--tsv", type=Path, default=Path(__file__).parent / "word-boxes")
     ap.add_argument("--out", required=True, type=Path)
     ap.add_argument("--per-page", type=int, default=2)
+    ap.add_argument("--prefix", default="b", help="start of the sample ids, to keep sets apart")
     ap.add_argument("--seed", type=int, default=1921)
     args = ap.parse_args()
     (args.out / "images").mkdir(parents=True, exist_ok=True)
@@ -223,7 +224,7 @@ def main():
             plan = [(0, "clean"), (.30, k), (.65, KINDS[(n + 1 + n // 4) % 4]), (1, k)]
             for level, kind in plan:
                 out, alpha = damage(crop, level, kind, rng)
-                sid = f"b{n:02d}-{kind}-{int(level * 100):03d}"
+                sid = f"{args.prefix}{n:02d}-{kind}-{int(level * 100):03d}"
                 cv2.imwrite(str(args.out / "images" / f"{sid}.png"), out)
                 rows.append({"id": sid, "box": n, "page": page,
                              "bbox": [x0, y0, x1 + pad, y1 + pad], "kind": kind, "level": level,

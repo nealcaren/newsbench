@@ -2,6 +2,7 @@
 # Read box images with each VLM in turn, on one GPU. --time is the hard cap on GPU use.
 #   sbatch --export=ALL,VENV=<vllm venv>,IMAGES=<dir>/images,OUT=<dir>/reads damage/longleaf.sbatch [model ...]
 # NewsBench pages (page_boxes.py): add MAX_LEN=16384,MAX_TOKENS=4096,WORKERS=16,PER_MODEL=25m to --export.
+# More passes per model: export RUNS='--tag @p --logprobs;--tag @big --transform big' before sbatch.
 # Fetch the weights first on a CPU node (hf download <id>), so the GPU never waits on a download.
 #SBATCH --job-name=damage-ocr
 #SBATCH --partition=l40-gpu
@@ -31,7 +32,11 @@ for m in "${MODELS[@]}"; do
     done
     [ "$up" = "$hf" ] || { echo "$m: server did not start"; stop; continue; }
   fi
-  timeout "${PER_MODEL:-15m}" python damage/run_boxes.py "$m" --images "$IMAGES" --out "$OUT" --url http://localhost:$PORT/v1 \
-    --max-tokens "${MAX_TOKENS:-2048}" --workers "${WORKERS:-8}"
+  IFS=';' read -ra runs <<< "${RUNS:- }"         # one pass over the images per entry
+  for run in "${runs[@]}"; do
+    # shellcheck disable=SC2086
+    timeout "${PER_MODEL:-15m}" python damage/run_boxes.py "$m" --images "$IMAGES" --out "$OUT" --url http://localhost:$PORT/v1 \
+      --max-tokens "${MAX_TOKENS:-2048}" --workers "${WORKERS:-8}" $run
+  done
 done
 sacct -j "$SLURM_JOB_ID" --format=JobID,Elapsed,State -X
