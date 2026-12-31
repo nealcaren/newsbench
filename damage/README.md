@@ -24,6 +24,7 @@ Tesseract; the damage is simulated; and the source pages are public, so a model 
 `score_rough.py` scores reads of real damaged boxes against references typed from the scans.
 
 `combine.py` asks whether two or three models together invent less than one, from saved reads only.
+`combine_letters.py` does it letter by letter: "wight" and "bight" give "·ight".
 
 ## The same models on whole NewsBench pages
 

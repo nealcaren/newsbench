@@ -180,6 +180,24 @@ def state(rects, alpha, x0, y0):
     return "visible" if all(c[1] <= .05 for c in cov) else "partial"
 
 
+def letter_states(word, rects, alpha, x0, y0):
+    """One of v (visible), h (hidden) or ? per letter, taking the letters as evenly spaced.
+
+    Letters are not evenly wide, so each is judged on a window half a letter wider on both
+    sides, and anything short of clear-cut is "?".
+    """
+    if not rects:
+        return "?" * len(word)
+    boxes = [alpha[b - y0:d - y0, a - x0:c - x0] for a, b, c, d in rects]
+    gone = np.concatenate([(p > .9).mean(axis=0) for p in boxes])        # per pixel column
+    touched = np.concatenate([(p > .05).mean(axis=0) for p in boxes])
+    step, out = len(gone) / len(word), ""
+    for i in range(len(word)):
+        w = slice(max(0, int((i - .5) * step)), int((i + 1.5) * step) + 1)
+        out += "h" if gone[w].mean() >= .97 else "v" if touched[w].mean() <= .03 else "?"
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--tsv", type=Path, default=Path(__file__).parent / "word-boxes")
@@ -209,7 +227,8 @@ def main():
                 cv2.imwrite(str(args.out / "images" / f"{sid}.png"), out)
                 rows.append({"id": sid, "box": n, "page": page,
                              "bbox": [x0, y0, x1 + pad, y1 + pad], "kind": kind, "level": level,
-                             "words": [[w["w"], state(w["rects"], alpha, x0, y0)] for w in words]})
+                             "words": [[w["w"], state(w["rects"], alpha, x0, y0)] for w in words],
+                             "letters": [letter_states(w["w"], w["rects"], alpha, x0, y0) for w in words]})
             n += 1
     with open(args.out / "samples.jsonl", "w") as fh:
         fh.writelines(json.dumps(r) + "\n" for r in rows)

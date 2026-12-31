@@ -60,3 +60,16 @@ def test_rough_box_scoring():
     assert score("[gap]", "There is no text in this image.")["invented"] == 0
     assert score("[gap]", "Negro World reports a meeting")["invented"] == 5
     assert score(ref, " ".join(f"{i}." for i in range(1, 400)))["invented"] >= 390
+
+
+def test_letters_shared_by_two_models():
+    from combine_letters import judge, support
+    keep, same = support(["the", "wight", "stone"], ["the", "bight", "river"])
+    assert keep["letters"].tolist() == [True] * 3 + [False] + [True] * 4 + [False] * 5
+    assert keep["near"].tolist() == [True] * 8 + [False] * 5
+    assert keep["exact"].tolist() == [True] * 3 + [False] * 10
+    assert same.tolist() == [True, False, False]
+    # print shows "the ?ight" with the first letter gone, and "city" destroyed
+    cls, hidden = judge([["the", V], ["night", P], ["city", H]], ["vvv", "h?vvv", "hhhh"], ["the", "wight", "stone"])
+    assert "".join(cls) == "rrr" + "g-eee" + "fffff"
+    assert hidden == {2: False}
