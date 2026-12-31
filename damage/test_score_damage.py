@@ -126,7 +126,8 @@ def test_word_confidence():
 
 
 def test_checked_text_keeps_the_look_of_the_print():
-    from checked_text import checked
+    from checked_text import checked as marked
+    checked = lambda reader, checkers: marked(reader, checkers, "")
     r = lambda t, f="stop": {"text": t, "finish": f}
     base = "# The MAYOR's Speech\n\n\u201cWe meet to-\nday,\u201d said Mr. Jones; 1,500 came.\nZebra quilts fly."
     text, n, k = checked(r(base), [r("the mayor's speech we meet today said mr jones 1,500 came")])
@@ -137,8 +138,11 @@ def test_checked_text_keeps_the_look_of_the_print():
     assert checked(r("He paid 1,500 dollars"), [r("he paid 1 dollars")])[0] == "He paid dollars"
     # a hyphen can't reach over a hole and join two words
     assert checked(r("a well- quilted\nman came"), [r("a well man came")])[0] == "a well\nman came"
-    assert checked(r("The mayor zebra quilts spoke"), [r("the mayor spoke")], "[...]")[0] == "The mayor [...] spoke"
+    assert marked(r("The mayor zebra quilts spoke"), [r("the mayor spoke")])[0] == "The mayor [...] spoke"
     assert checked(r("The mayor spoke. " + "of the city " * 40, "length"), [r("the mayor spoke")])[0] == "The mayor spoke."
+    assert marked(r("Zebra quilts"), [r("the mayor spoke")])[0] == ""
+    stars = checked(r("The mayor\n" + "***\n\n" * 270 + "spoke " + "*" * 5000), [r("the mayor spoke")])[0]
+    assert stars.startswith("The mayor\n***") and "spoke" in stars and len(stars) < 60
     assert checked(r("The image shows a dark page"), [r("The image shows a dark page")])[0] == ""
 
 

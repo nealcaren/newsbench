@@ -2,7 +2,7 @@
 """Read with one model, keep only the words a checker also saw, and keep the print's own look.
 
     python damage/checked_text.py --reads <dir> --out <dir2> [--reader qwen-plain]
-                                  [--checkers lightonocr doctr] [--gap "[...]"]
+                                  [--checkers lightonocr doctr] [--gap ""]
 
 The reader's text keeps its capitals, punctuation and line breaks. A word stays if any one checker
 has a close word at the same place, the rule scored in README.md. The two rules that did best:
@@ -10,8 +10,9 @@ has a close word at the same place, the rule scored in README.md. The two rules 
   --reader glm-ocr    --checkers qwen-plain doctr     fills in less on the made samples
 Reads are <dir>/<model>.jsonl, one {"id", "text", "finish"} per box, as run_boxes.py writes them.
 
-Replies that describe the picture are emptied, and a loop is cut where it starts repeating. Nothing
-marks a dropped word unless --gap is given; then each run of dropped words, and a cut loop, gets one mark.
+Replies that describe the picture are emptied, and a loop is cut where it starts repeating. Each run of
+dropped words, and a cut loop, leaves one "[...]", which the word scores ignore: a sentence that closes up
+over a hole can look complete. A box where no word is backed comes out empty.
 Two differences from the scored rule, both on the safe side: a number such as 1,500 goes whole if any
 part of it isn't backed, and text in a script that can't be print here is always dropped.
 
@@ -111,10 +112,15 @@ def rebuild(text, words, ok, gap=""):
     if dropping and gap and not kept:
         lines.append([])
     close_gap()
-    return re.sub(r"\n{3,}", "\n\n", "\n".join(" ".join(p for p in l if p) for l in lines)).strip()
+    out, bare = [], 0                           # a loop of asterisks has no words for the trimming to see
+    for l in (" ".join(p for p in l if p) for l in lines):
+        bare = 0 if re.search(r"\w", l) or gap and gap in l else bare + bool(l)
+        if bare <= 3:
+            out.append(re.sub(r"([^\w\s])(?:\s*\1){99,}", lambda m: m.group(1) * 20, l))
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(out)).strip()
 
 
-def checked(reader, checkers, gap=""):
+def checked(reader, checkers, gap="[...]"):
     """(text, words the reader wrote before any loop, words kept)"""
     text = plain(reader["text"], join=False)
     words = placed_words(text)
@@ -126,8 +132,8 @@ def checked(reader, checkers, gap=""):
         ok[:len(before)] |= agrees(before, before_loop(c))
     ok &= np.array([w != "foreignword" for w in plain_words], bool)
     keep_whole_numbers(text, words, ok)
-    if not before:
-        return "", 0, 0
+    if not ok.any():
+        return "", len(before), 0
     return rebuild(text, words, ok, gap), len(before), int(ok.sum())
 
 
@@ -137,7 +143,7 @@ def main():
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--reader", default="qwen-plain")
     ap.add_argument("--checkers", nargs="+", default=["lightonocr", "doctr"])
-    ap.add_argument("--gap", default="", help='put this where words were dropped, such as "[...]"')
+    ap.add_argument("--gap", default="[...]", help='what stands where words were dropped; "" for nothing')
     a = ap.parse_args()
 
     def load(m):

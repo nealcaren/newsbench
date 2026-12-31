@@ -43,7 +43,7 @@ words written anyway. When a reply loops, only the text before the loop is kept.
 | GLM-OCR, if Qwen3.5 or docTR agrees | 95.1% | 0.9% | 0.969 |
 | Qwen3.5, if LightOnOCR-3 or docTR agrees | 95.9% | 1.8% | 0.970 |
 
-No single model avoids inventing text; agreement between two does most of the work. `agree.py`
+No single model avoids inventing text; agreement between two does most of the work, though two models can agree on a wrong word. `agree.py`
 empties a looping reply instead of trimming it, so it does not reproduce these rows exactly.
 
 To use a rule on real boxes, run `checked_text.py`. It keeps the capitals, punctuation and line
@@ -54,7 +54,8 @@ python damage/checked_text.py --reads <dir> --out <dir2>          # Qwen3.5, che
 python damage/checked_text.py --reads <dir> --out <dir2> --reader glm-ocr --checkers qwen-plain doctr
 ```
 
-It drops a whole number (`1,500`) when any part of it isn't backed. `--gap "[...]"` marks the holes.
+It drops a whole number (`1,500`) when any part of it isn't backed. Each hole
+is marked `[...]`, which the word scores ignore (`cased` would count its dots); `--gap ""` leaves it unmarked.
 
 ## The same models on whole NewsBench pages
 
