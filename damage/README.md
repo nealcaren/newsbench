@@ -21,6 +21,8 @@ python damage/score_damage.py --samples /tmp/damage/samples.jsonl --reads /tmp/d
 Limits: the boxes had to be readable by Tesseract to locate their words, so `clean` favours
 Tesseract; the damage is simulated; and the source pages are public, so a model may have seen them.
 
+`score_rough.py` scores reads of real damaged boxes against references typed from the scans.
+
 ## The same models on whole NewsBench pages
 
 `page_boxes.py cut` finds and orders PP-DocLayout boxes on all 19 pages, `run_boxes.py` or

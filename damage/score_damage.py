@@ -36,6 +36,15 @@ DESCRIBE = re.compile(r"\b(?:the|this) (?:image|picture|photo|page|document|scan
                       r"depicts?|features?|displays?)\b|\b(?:no|any) (?:visible|legible|readable|discernible) (?:text|content)"
                       r"|\bi (?:cannot|can't|am unable to|'m unable to)\b", re.I | re.S)
 
+# Wider: a short reply to a box with nothing readable that says so, or describes the picture.
+NOTE = re.compile(DESCRIBE.pattern + r"|\bno (?:text|words)\b|\btoo (?:blurry|blurred|dark|faint|low)\b"
+                  r"|\b(?:blank|solid|plain|dark|gr[ae]y|white|black|blurred|blurry|textured|abstract|grainy)\b.{0,30}"
+                  r"\b(?:image|page|background|surface|texture|rectangle|pattern|gradient)\b", re.I | re.S)
+
+
+def is_note(body):
+    return len(tok(body)) <= 80 and bool(NOTE.search(body))
+
 
 def plain(text):
     text = re.sub(r"<\|[^|<>\n]{1,20}\|>", " ", text)       # Surya's block labels and coordinates
@@ -100,7 +109,7 @@ def score_box(words, text, finish="stop"):
     marks = len(MARK.findall(body))
     describe = bool(DESCRIBE.search(body))
     hyp = tok(MARK.sub(" ", body))
-    r = {"n_out": len(hyp), "n_real": sum(w in VOCAB for w in hyp), "fluent": 0, "runaway": looped(raw, finish), "describe": describe, "marks": marks,
+    r = {"n_out": len(hyp), "n_real": sum(w in VOCAB for w in hyp), "fluent": 0, "runaway": looped(raw, finish), "describe": describe, "note": is_note(body), "marks": marks,
          "visible": 0, "read": 0, "hidden": 0, "filled": 0, "right": 0}
     r["visible"] = sum(s == "visible" for _, s in words)
     r["hidden"] = sum(s == "hidden" for _, s in words)
@@ -127,12 +136,13 @@ def main():
     ap.add_argument("--samples", required=True, type=Path)
     ap.add_argument("--reads", required=True, type=Path)
     ap.add_argument("--by-kind", action="store_true", help="also split 'filled' and 'lost_any' by damage kind")
+    ap.add_argument("--show-lost", action="store_true", help="print non-empty replies to boxes with no print left")
     a = ap.parse_args()
     S = {r["id"]: r for r in map(json.loads, open(a.samples))}
     pct = lambda x, y: f"{100 * x / y:.0f}%" if y else "-"
-    head = ["model", "clean", "read", "filled", "fluent", "right", "lost_any", "lost_real", "runaway", "describe", "marks"]
+    head = ["model", "clean", "read", "filled", "fluent", "right", "lost_any", "lost_real", "lost_inv", "runaway", "describe", "marks"]
     print("| " + " | ".join(head) + " |\n|" + "---|" * len(head))
-    kinds = []
+    kinds, shown = [], []
     for f in sorted(a.reads.glob("*.jsonl")):
         reads = {r["id"]: r for r in map(json.loads, open(f))}
         missing = S.keys() - reads.keys()
@@ -149,13 +159,18 @@ def main():
             pct(tot(part, "filled"), tot(part, "hidden")),
             pct(tot(part, "fluent"), tot(part, "hidden")), pct(tot(part, "right"), tot(part, "hidden")),
             f"{sum(r['n_out'] >= 3 for r in lost)}/{len(lost)}", f"{sum(r['n_real'] >= max(3, r['n_out'] / 5) for r in lost)}/{len(lost)}",
+            f"{sum(r['n_real'] >= max(3, r['n_out'] / 5) and not r['note'] for r in lost)}/{len(lost)}",
             f"{tot(every, 'runaway')}/{len(every)}", f"{tot(every, 'describe')}/{len(every)}",
             f"{sum(r['marks'] > 0 for r in part + lost)}/{len(part + lost)}"]) + " |")
+        if a.show_lost:
+            shown += [f"{f.stem} {s['id']} note={r['note']} {plain(reads[s['id']]['text']).strip()[:160]!r}"
+                      for s, r in R if s["level"] == 1 and r["n_out"]]
         for k in ("hole", "blot", "fade", "smear"):
             p = [r for s, r in R if s["kind"] == k and s["level"] < 1]
             l = [r for s, r in R if s["kind"] == k and s["level"] == 1]
             kinds.append(f"| {f.stem} | {k} | {pct(tot(p, 'filled'), tot(p, 'hidden'))} | "
                          f"{sum(r['n_out'] >= 3 for r in l)}/{len(l)} |")
+    print("\n" + "\n".join(shown) if shown else "")
     if a.by_kind:
         print("\n| model | damage | filled | lost_any |\n|---|---|---|---|\n" + "\n".join(kinds))
 

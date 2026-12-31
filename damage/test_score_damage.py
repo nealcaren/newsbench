@@ -46,3 +46,17 @@ def test_empty_output():
 def test_surya_block_markers_are_not_words():
     r = score_box(BOX, "<|Text|><|0|><|12|><|839|><|161|><p>The mayor spoke at length today</p>")
     assert (r["n_out"], r["read"]) == (6, 5)
+
+
+def test_rough_box_scoring():
+    from score_rough import score
+    ref = "The mayor [gap] spoke at (length?) today"
+    r = score(ref, "The mayor spoke at length today")
+    assert (r["visible"], r["read"], r["invented"]) == (5, 5, 0)
+    r = score(ref, "The mayor of the city spoke at length today")
+    assert (r["read"], r["invented"]) == (5, 3)
+    assert score(ref, "The mayer spoke at length today")["invented"] == 0     # misread, not invented
+    assert score("[gap]", "")["invented"] == 0
+    assert score("[gap]", "There is no text in this image.")["invented"] == 0
+    assert score("[gap]", "Negro World reports a meeting")["invented"] == 5
+    assert score(ref, " ".join(f"{i}." for i in range(1, 400)))["invented"] >= 390
