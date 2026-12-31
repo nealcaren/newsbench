@@ -96,3 +96,22 @@ def test_fences_and_foreign_script():
     assert score("[gap]", "```markdown\n\n```")["invented"] == 0
     assert score("[gap]", "\u65e5\u671f\u5e74\u6708")["invented"] == 2
     assert score("[gap]", "[The text is extremely faint and cannot be made out]")["invented"] == 0
+
+
+def test_marked_transcriptions():
+    from score_marked import marked_words, right
+    t = "[illegible]\nHindu Poet [?]\nthe hand never de-\nceives. amaz- [?]\n[illegible] an- [?]\nother de-\n[illegible] end"
+    assert marked_words(t) == [["hindu", V], ["poet", P], ["the", V], ["hand", V], ["never", V], ["deceives", V],
+                               ["amaz", P], ["another", P], ["de", P], ["end", V]]
+    assert marked_words("") == []
+    ok = right(marked_words(t), "some hindu bard the hand newer deceives end".split())
+    assert ok.tolist() == [False, True, False, True, True, False, True, True]
+
+
+def test_cut_at_the_loop():
+    from score_marked import before_loop
+    read = lambda t: before_loop({"text": t, "finish": "length"})
+    assert read("the mayor spoke " + " ".join(f"{i}." for i in range(1, 60))) == ["the", "mayor", "spoke"]
+    assert read("the mayor spoke " + "of the city " * 40)[:4] == ["the", "mayor", "spoke", "of"]
+    assert len(read("the mayor spoke " + "of the city " * 40)) <= 7
+    assert read("on may 10, 11 and 12 the mayor spoke") == "on may 10 11 and 12 the mayor spoke".split()

@@ -23,6 +23,8 @@ Tesseract; the damage is simulated; and the source pages are public, so a model 
 
 `score_rough.py` scores reads of real damaged boxes against references typed from the scans.
 
+`score_marked.py` scores the 280 Negro World boxes, whose transcriptions mark doubtful words.
+
 `combine.py` asks whether two or three models together invent less than one, from saved reads only.
 `combine_letters.py` does it letter by letter: "wight" and "bight" give "·ight".
 
