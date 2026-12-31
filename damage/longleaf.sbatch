@@ -1,6 +1,7 @@
 #!/bin/bash
 # Read box images with each VLM in turn, on one GPU. --time is the hard cap on GPU use.
 #   sbatch --export=ALL,VENV=<vllm venv>,IMAGES=<dir>/images,OUT=<dir>/reads damage/longleaf.sbatch [model ...]
+# NewsBench pages (page_boxes.py): add MAX_LEN=16384,MAX_TOKENS=4096,WORKERS=16,PER_MODEL=25m to --export.
 # Fetch the weights first on a CPU node (hf download <id>), so the GPU never waits on a download.
 #SBATCH --job-name=damage-ocr
 #SBATCH --partition=l40-gpu
@@ -21,7 +22,7 @@ for m in "${MODELS[@]}"; do
   if [ "$hf" != "$up" ]; then
     stop
     # shellcheck disable=SC2086
-    vllm serve "$hf" --port $PORT --max-model-len 8192 --max-num-seqs 8 --gpu-memory-utilization .85 $flags > "vllm-$m-$SLURM_JOB_ID.log" 2>&1 &
+    vllm serve "$hf" --port $PORT --max-model-len "${MAX_LEN:-8192}" --max-num-seqs "${WORKERS:-8}" --gpu-memory-utilization .85 $flags > "vllm-$m-$SLURM_JOB_ID.log" 2>&1 &
     PID=$!
     for _ in $(seq 120); do                       # 10 minutes to load, or give up on this model
       curl -sf localhost:$PORT/health > /dev/null && up=$hf && break
@@ -30,6 +31,7 @@ for m in "${MODELS[@]}"; do
     done
     [ "$up" = "$hf" ] || { echo "$m: server did not start"; stop; continue; }
   fi
-  timeout 15m python damage/run_boxes.py "$m" --images "$IMAGES" --out "$OUT" --url http://localhost:$PORT/v1
+  timeout "${PER_MODEL:-15m}" python damage/run_boxes.py "$m" --images "$IMAGES" --out "$OUT" --url http://localhost:$PORT/v1 \
+    --max-tokens "${MAX_TOKENS:-2048}" --workers "${WORKERS:-8}"
 done
 sacct -j "$SLURM_JOB_ID" --format=JobID,Elapsed,State -X

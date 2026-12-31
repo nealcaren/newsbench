@@ -20,3 +20,10 @@ python damage/score_damage.py --samples /tmp/damage/samples.jsonl --reads /tmp/d
 
 Limits: the boxes had to be readable by Tesseract to locate their words, so `clean` favours
 Tesseract; the damage is simulated; and the source pages are public, so a model may have seen them.
+
+## The same models on whole NewsBench pages
+
+`page_boxes.py cut` finds and orders PP-DocLayout boxes on all 19 pages, `run_boxes.py` or
+`longleaf.sbatch` reads them, and `page_boxes.py join` writes one `ocr-results/<model>-samebox/`
+folder per model for `score.py`. Every model reads identical boxes, so differences come from the
+model and not from the layout.
