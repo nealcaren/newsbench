@@ -89,6 +89,8 @@ def rebuild(text, words, ok, gap=""):
                 piece, pos = "", a
                 for k in bad:
                     piece += text[pos:max(a, words[k][1])]; pos = min(b, words[k][2])
+                    if k > here[n][0] and ok[k - 1] and any(ok[k:here[n][-1] + 1]):
+                        piece += gap            # a hole inside a hyphenated word
                 piece += text[pos:b]
                 if len(bad) == len(here[n]):
                     dropping = True; continue
