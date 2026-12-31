@@ -38,6 +38,7 @@ DESCRIBE = re.compile(r"\b(?:the|this) (?:image|picture|photo|page|document|scan
 
 
 def plain(text):
+    text = re.sub(r"<\|[^|<>\n]{1,20}\|>", " ", text)       # Surya's block labels and coordinates
     text = re.sub(r"<think>.*?</think>|<(img|script)\b[^>]*>", " ", text, flags=re.S)
     text = re.sub(r"!\[[^\]]*\]\([^)]*\)", " ", text)
     text = re.sub(r"</?(?:i|b|u|em|strong|small|big|sup|sub|span)\b[^>]*>", "", text)

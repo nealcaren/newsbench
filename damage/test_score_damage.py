@@ -41,3 +41,8 @@ def test_runaway_and_description():
 def test_empty_output():
     r = score_box(BOX, "")
     assert (r["n_out"], r["read"], r["filled"]) == (0, 0, 0)
+
+
+def test_surya_block_markers_are_not_words():
+    r = score_box(BOX, "<|Text|><|0|><|12|><|839|><|161|><p>The mayor spoke at length today</p>")
+    assert (r["n_out"], r["read"]) == (6, 5)

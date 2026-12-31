@@ -9,7 +9,7 @@
 the *-paddlex rows of the score sheet. `join` writes ocr-results/<model><suffix>/<page>.txt. Text is
 only stripped of markup: loops and invented text are left in, so the score shows them.
 """
-import argparse, json, sys
+import argparse, json, re, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -49,7 +49,8 @@ def join(a):
             print(f"{f.stem}: NOT written, {len(missing)} of {len(boxes)} boxes unread"); continue
         pages = {}
         for b in boxes:
-            pages.setdefault(b["page"], []).append(to_plain(reads[b["id"]]["text"]))
+            pages.setdefault(b["page"], []).append(
+                to_plain(re.sub(r"<\|[^|<>\n]{1,20}\|>", " ", reads[b["id"]]["text"])))   # Surya block markers
         out = ROOT / "ocr-results" / (f.stem + a.suffix)
         out.mkdir(parents=True, exist_ok=True)
         for page, texts in pages.items():
