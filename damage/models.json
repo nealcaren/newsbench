@@ -1,0 +1,54 @@
+{
+ "glm-ocr": {
+  "hf": "zai-org/GLM-OCR",
+  "prompt": "Text Recognition:"
+ },
+ "paddleocr-vl": {
+  "hf": "PaddlePaddle/PaddleOCR-VL-1.6",
+  "prompt": "OCR:",
+  "serve": "--trust-remote-code"
+ },
+ "mineru": {
+  "hf": "opendatalab/MinerU2.5-Pro-2605-1.2B",
+  "prompt": "\nText Recognition:"
+ },
+ "surya": {
+  "hf": "datalab-to/surya-ocr-2.5",
+  "prompt": "OCR this block image to HTML."
+ },
+ "lightonocr": {
+  "hf": "lightonai/LightOnOCR-3-4B",
+  "prompt": ""
+ },
+ "dots-mocr": {
+  "hf": "rednote-hilab/dots.mocr",
+  "prompt": "Extract the text content from this image.",
+  "serve": "--trust-remote-code --chat-template-content-format string"
+ },
+ "chandra": {
+  "hf": "datalab-to/chandra-ocr-2",
+  "prompt": "OCR this image to HTML.\n\nOnly use these tags ['math', 'br', 'i', 'b', 'u', 'del', 'sup', 'sub', 'table', 'tr', 'td', 'p', 'th', 'div', 'pre', 'h1', 'h2', 'h3', 'h4', 'h5', 'ul', 'ol', 'li', 'input', 'a', 'span', 'img', 'hr', 'tbody', 'small', 'caption', 'strong', 'thead', 'big', 'code', 'chem'], and these attributes ['class', 'colspan', 'rowspan', 'display', 'checked', 'type', 'border', 'value', 'style', 'href', 'alt', 'align', 'data-bbox', 'data-label'].\n\nGuidelines:\n* Inline math: Surround math with <math>...</math> tags. Math expressions should be rendered in KaTeX-compatible LaTeX. Use display for block math.\n* Tables: Use colspan and rowspan attributes to match table structure.\n* Formatting: Maintain consistent formatting with the image, including spacing, indentation, subscripts/superscripts, and special characters.\n* Images: Include a description of any images in the alt attribute of an <img> tag. Do not fill out the src property. Describe in detail inside the div tag. Also convert charts to high fidelity data, and convert diagrams to mermaid.\n* Forms: Mark checkboxes and radio buttons properly.\n* Text: join lines together properly into paragraphs using <p>...</p> tags.  Use <br> tags for line breaks within paragraphs, but only when absolutely necessary to maintain meaning.\n* Chemistry: Use <chem>...</chem> tags for chemical formulas with reactive SMILES.\n* Lists: Preserve indents and proper list markers.\n* Use the simplest possible HTML structure that accurately represents the content of the block.\n* Make sure the text is accurate and easy for a human to read and interpret.  Reading order should be correct and natural."
+ },
+ "olmocr": {
+  "hf": "allenai/olmOCR-2-7B-1025-FP8",
+  "prompt": "Transcribe all text in this image exactly as it appears. Return only the text."
+ },
+ "qwen-plain": {
+  "hf": "Qwen/Qwen3.5-9B",
+  "prompt": "Transcribe all text in this image exactly as it appears. Return only the text.",
+  "extra": {
+   "chat_template_kwargs": {
+    "enable_thinking": false
+   }
+  }
+ },
+ "qwen-illegible": {
+  "hf": "Qwen/Qwen3.5-9B",
+  "prompt": "Transcribe the text in this damaged newspaper image exactly as printed. Never guess: write [illegible] wherever print is missing or cannot be read, even if you could infer it. If nothing can be read, write only [illegible].",
+  "extra": {
+   "chat_template_kwargs": {
+    "enable_thinking": false
+   }
+  }
+ }
+}
