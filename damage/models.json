@@ -13,7 +13,7 @@
  },
  "surya": {
   "hf": "datalab-to/surya-ocr-2.5",
-  "prompt": "OCR this block image to HTML."
+  "prompt": "OCR this image to HTML. Each block is a div with data-label and data-bbox (x0 y0 x1 y1, normalized 0-1000)."
  },
  "lightonocr": {
   "hf": "lightonai/LightOnOCR-3-4B",
