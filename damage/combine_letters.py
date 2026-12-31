@@ -88,6 +88,7 @@ def main():
     ap.add_argument("--samples", type=Path, required=True)
     ap.add_argument("--reads", type=Path, required=True)
     ap.add_argument("--base", default="glm-ocr")
+    ap.add_argument("--show-shared", metavar="HELPER", help="also list the wrong words this helper shares with the base")
     a = ap.parse_args()
     S = [s for s in map(json.loads, open(a.samples)) if 0 < s["level"] < 1]
     W = {}
@@ -130,6 +131,13 @@ def main():
     for rule in RULES:
         for t in sorted((t for t in two if t[1] == rule and t[2][0] >= top - .03), key=lambda t: t[2][1])[:3]:
             show(*t)
+    if a.show_shared:
+        h = a.show_shared
+        print()
+        for s, x, (_, hid), sm in zip(S, W[b], judged[b], same[h]):
+            for j, right in hid.items():
+                if sm[j] and not right:
+                    print(f"{s['id']}: ...{' '.join(x[max(0, j - 3):j])} **{x[j]}** {' '.join(x[j + 1:j + 4])}...")
     print(f"\nPer 100 destroyed words\n\n| {b} + | {b} filled in | helper put the same word | of those, wrong |\n|---|---|---|---|")
     for h in back:
         tot = agree = wrong = 0

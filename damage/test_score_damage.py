@@ -73,3 +73,9 @@ def test_letters_shared_by_two_models():
     cls, hidden = judge([["the", V], ["night", P], ["city", H]], ["vvv", "h?vvv", "hhhh"], ["the", "wight", "stone"])
     assert "".join(cls) == "rrr" + "g-eee" + "fffff"
     assert hidden == {2: False}
+
+
+def test_stump_of_a_torn_word_is_not_a_guess():
+    box = [["of", V], ["the", H], ["city", H], ["friendship", P], ["was", V]]
+    assert score_box(box, "of hip was")["filled"] == 0
+    assert score_box(box, "of our town hip was")["filled"] == 2

@@ -26,6 +26,7 @@ import argparse, html, json, re
 from pathlib import Path
 
 from rapidfuzz.distance import Levenshtein
+from rapidfuzz.fuzz import partial_ratio
 
 tok = lambda s: re.findall(r"[0-9a-z]+", s.lower().replace("'", "").replace("\u2019", ""))
 VOCAB = {w for f in (Path(__file__).resolve().parent.parent / "txt").glob("*.txt")
@@ -83,6 +84,8 @@ def align(gold, hyp):
         k = (w, hyp[j], st)
         if k not in memo:
             d = Levenshtein.normalized_distance(w, hyp[j])
+            if st == "partial" and len(hyp[j]) < len(w) and partial_ratio(w, hyp[j]) >= 75:
+                d = min(d, .2)          # the stump of a torn word ("hip" of "friendship") is print, not a guess
             memo[k] = .3 + .6 * d if st == "hidden" else (d if d <= .5 else 1.7)
         return memo[k]
     drop = [{"hidden": 0, "partial": .3, "visible": 1}[s] for _, s in gold]
