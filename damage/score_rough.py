@@ -36,7 +36,7 @@ def score(ref, text, finish="stop"):
     cap = 3 * len(words) + 50
     pair, _ = align(words, hyp[:cap])
     visible = sum(s == "visible" for _, s in words)
-    read = sum(words[i][1] == "visible" and words[i][0] == w for i, w in pair.items())
+    read = sum(words[i][1] == "visible" and words[i][0] == hyp[j] for i, j in pair.items())
     # align() leaves unlike words unpaired unless the reference word is unsure
     return {"visible": visible, "read": read, "note": note, "out": len(hyp), "runaway": looped(text, finish),
             "invented": 0 if note and not visible else len(hyp) - len(pair)}

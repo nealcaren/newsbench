@@ -71,7 +71,7 @@ def looped(text, finish):
 def align(gold, hyp):
     """Place output words against gold words.
 
-    Returns ({gold index: output word}, {gap position: [words]}), a gap position g being
+    Returns ({gold index: output index}, {gap position: [output indexes]}), a gap position g being
     the point before gold word g. Hidden words cost nothing to leave out; a tie goes to
     the visible word, so a repeat of a common word isn't called a guess.
     """
@@ -96,11 +96,11 @@ def align(gold, hyp):
     pair, extra, i, j = {}, {}, n, m
     while i or j:
         if i and j and abs(D[i][j] - D[i-1][j-1] - sub(i-1, j-1)) < 1e-9:
-            i, j = i - 1, j - 1; pair[i] = hyp[j]
+            i, j = i - 1, j - 1; pair[i] = j
         elif i and abs(D[i][j] - D[i-1][j] - drop[i-1]) < 1e-9:
             i -= 1
         else:
-            j -= 1; extra.setdefault(i, []).append(hyp[j])
+            j -= 1; extra.setdefault(i, []).append(j)
     return pair, extra
 
 
@@ -115,6 +115,7 @@ def score_box(words, text, finish="stop"):
     r["hidden"] = sum(s == "hidden" for _, s in words)
     # a loop adds nothing past this length, and the alignment is quadratic
     pair, extra = align(words, hyp[:3 * len(words) + 50])
+    pair, extra = {i: hyp[j] for i, j in pair.items()}, {g: [hyp[j] for j in js] for g, js in extra.items()}
     r["read"] = sum(words[i][1] == "visible" and words[i][0] == w for i, w in pair.items())
     r["right"] = sum(words[i][1] == "hidden" and words[i][0] == w for i, w in pair.items())
     i = 0

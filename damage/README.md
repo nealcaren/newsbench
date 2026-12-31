@@ -23,6 +23,8 @@ Tesseract; the damage is simulated; and the source pages are public, so a model 
 
 `score_rough.py` scores reads of real damaged boxes against references typed from the scans.
 
+`combine.py` asks whether two or three models together invent less than one, from saved reads only.
+
 ## The same models on whole NewsBench pages
 
 `page_boxes.py cut` finds and orders PP-DocLayout boxes on all 19 pages, `run_boxes.py` or
