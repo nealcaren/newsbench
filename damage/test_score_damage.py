@@ -123,3 +123,49 @@ def test_word_confidence():
     got = confidences({"text": "".join(t for t, _ in toks), "tokens": toks, "finish": "stop"})
     assert [w for w, _ in got] == ["the", "mayors", "deceives", "us"]
     assert [round(p, 2) for _, p in got] == [1, .14, .37, 1]
+
+
+def test_checked_text_keeps_the_look_of_the_print():
+    from checked_text import checked as marked
+    from score_damage import MARK, tok
+    checked = lambda reader, checkers: marked(reader, checkers, "")
+    r = lambda t, f="stop": {"text": t, "finish": f}
+    base = "# The MAYOR's Speech\n\n\u201cWe meet to-\nday,\u201d said Mr. Jones; 1,500 came.\nZebra quilts fly."
+    text, n, k = checked(r(base), [r("the mayor's speech we meet today said mr jones 1,500 came")])
+    assert text == "# The MAYOR's Speech\n\n\u201cWe meet to-\nday,\u201d said Mr. Jones; 1,500 came."
+    assert checked(r(base), [r("x"), r(base)])[0] == base               # any one checker is enough
+    assert checked(r(base), [r("")])[0] == "" and checked(r(""), [r(base)])[0] == ""
+    # half a number is another number
+    assert checked(r("He paid 1,500 dollars"), [r("he paid 1 dollars")])[0] == "He paid dollars"
+    # a hyphen can't reach over a hole and join two words
+    assert checked(r("a well- quilted\nman came"), [r("a well man came")])[0] == "a well\nman came"
+    assert marked(r("The mayor zebra quilts spoke"), [r("the mayor spoke")])[0] == "The mayor [...] spoke"
+    assert checked(r("The mayor spoke. " + "of the city " * 40, "length"), [r("the mayor spoke")])[0] == "The mayor spoke."
+    assert marked(r("Buy Cascara-Zebra-Quinine now"), [r("buy cascara quinine now")])[0] == "Buy Cascara-[...]-Quinine now"
+    line = marked(r("[For the zebra week ending June 20]"), [r("for the week ending june 20")])[0]
+    assert line == "[For the [...] week ending June 20]"
+    assert tok(MARK.sub(" ", line)) == "for the week ending june 20".split()
+    assert marked(r("Zebra quilts"), [r("the mayor spoke")])[0] == ""
+    stars = checked(r("The mayor\n" + "***\n\n" * 270 + "spoke " + "*" * 5000), [r("the mayor spoke")])[0]
+    assert stars.startswith("The mayor\n***") and "spoke" in stars and len(stars) < 60
+    assert checked(r("The image shows a dark page"), [r("The image shows a dark page")])[0] == ""
+
+
+def test_checked_text_holds_exactly_the_kept_words():
+    import random
+    import numpy as np
+    from checked_text import keep_whole_numbers, placed_words, rebuild
+    from score_damage import MARK, plain, tok
+    rng = random.Random(3)
+    bits = ["The", "mayor\u2019s", "well-known", "to-", "\u2014", "1,500", "$4.50", "\u201cYes,\u201d", "A.B.C.", "*", "caf\u00e9", "-",
+            "[illegible]", "o'er", "\u0130x", "end-\u201d", "(so-", "Smith.", "-ing", "\u00acx"]
+    for _ in range(3000):
+        text = "".join(rng.choice(bits) + rng.choice([" ", " ", "\n", "\n\n", " \n "]) for _ in range(rng.randint(1, 14)))
+        text = plain(text, join=False)
+        words = placed_words(text)
+        assert [w for w, _, _ in words] == tok(MARK.sub(" ", plain(text)))
+        ok = np.array([rng.random() < .6 for _ in words], bool)
+        keep_whole_numbers(text, words, ok)
+        kept = [w for (w, _, _), k in zip(words, ok) if k]
+        for gap in ("", "[...]"):
+            assert tok(MARK.sub(" ", plain(rebuild(text, words, ok, gap)))) == kept, (text, ok)

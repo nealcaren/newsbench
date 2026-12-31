@@ -31,7 +31,7 @@ from rapidfuzz.fuzz import partial_ratio
 tok = lambda s: re.findall(r"[0-9a-z]+", s.lower().replace("'", "").replace("\u2019", ""))
 VOCAB = {w for f in (Path(__file__).resolve().parent.parent / "txt").glob("*.txt")
          for w in tok(f.read_text(encoding="utf-8")) if len(w) >= 4 and w.isalpha()}
-MARK = re.compile(r"\[[^\]\n]{0,40}?(?:illegible|unreadable|missing|damaged|unclear|torn|blank|\.\.\.|\u2026)[^\]\n]{0,40}\]"
+MARK = re.compile(r"\[[^\[\]\n]{0,40}?(?:illegible|unreadable|missing|damaged|unclear|torn|blank|\.\.\.|\u2026)[^\[\]\n]{0,40}\]"
                   r"|\[\s*\]|_{4,}|\u2588+|\(illegible\)", re.I)
 DESCRIBE = re.compile(r"\b(?:the|this) (?:image|picture|photo|page|document|scan)\b.{0,40}\b(?:is|shows?|appears?|contains?|"
                       r"depicts?|features?|displays?)\b|\b(?:no|any) (?:visible|legible|readable|discernible) (?:text|content)"
@@ -42,12 +42,14 @@ NOTE = re.compile(DESCRIBE.pattern + r"|\bno (?:text|words)\b|\[non-text\]|\bthe
                   r"|\b(?:blank|solid|plain|dark|gr[ae]y|white|black|blurred|blurry|textured|abstract|grainy)\b.{0,30}"
                   r"\b(?:image|page|background|surface|texture|rectangle|pattern|gradient)\b", re.I | re.S)
 
+HYPHEN = re.compile(r"(\w)[-\u00ac\u2010]\s*\n\s*(\w)")      # a word split over two lines
+
 
 def is_note(body):
     return len(tok(body)) <= 80 and bool(NOTE.search(body))
 
 
-def plain(text):
+def plain(text, join=True):
     text = re.sub(r"^\s*```\w*\s*$", " ", text, flags=re.M)     # code fences, "```markdown"
     # Chinese, Japanese, Korean and the like can't be print here: each pair of characters counts as one word
     text = re.sub(r"[\u0400-\u06ff\u0900-\u0dff\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]{1,2}", " foreignword ", text)
@@ -56,7 +58,7 @@ def plain(text):
     text = re.sub(r"!\[[^\]]*\]\([^)]*\)", " ", text)
     text = re.sub(r"</?(?:i|b|u|em|strong|small|big|sup|sub|span)\b[^>]*>", "", text)
     text = html.unescape(re.sub(r"</?[a-zA-Z][^>]*>", "\n", text))
-    return re.sub(r"(\w)[-\u00ac\u2010]\s*\n\s*(\w)", r"\1\2", text)
+    return HYPHEN.sub(r"\1\2", text) if join else text
 
 
 def looped(text, finish):
