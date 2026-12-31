@@ -29,6 +29,23 @@ Tesseract; the damage is simulated; and the source pages are public, so a model 
 `agree.py` writes the agreed text as a read file, `confident.py` keeps only the words one model was sure of.
 `combine_letters.py` does it letter by letter: "wight" and "bight" give "·ight".
 
+## Results (December 2026)
+
+A second, fresh set of samples (58 boxes, 232 images; `--seed 1930 --per-page 5 --prefix v`, minus
+the 11 boxes also in the first set) tested rules picked on earlier data. A rule keeps a word from
+the main reader only if a helper has a similar word at the same place. "Filled in" is destroyed
+words written anyway. When a reply loops, only the text before the loop is kept.
+
+| rule | surviving words read | destroyed words filled in | NewsBench overall |
+|---|---|---|---|
+| GLM-OCR alone | 95.3% | 7.1% | 0.971 |
+| LightOnOCR-3 alone | 93.7% | 6.2% | 0.963 |
+| GLM-OCR, if Qwen3.5 or docTR agrees | 95.1% | 0.9% | 0.969 |
+| Qwen3.5, if LightOnOCR-3 or docTR agrees | 95.9% | 1.8% | 0.970 |
+
+No single model avoids inventing text; agreement between two does most of the work. `agree.py`
+empties a looping reply instead of trimming it, so it does not reproduce these rows exactly.
+
 ## The same models on whole NewsBench pages
 
 `page_boxes.py cut` finds and orders PP-DocLayout boxes on all 19 pages, `run_boxes.py` or
