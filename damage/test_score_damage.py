@@ -79,3 +79,13 @@ def test_stump_of_a_torn_word_is_not_a_guess():
     box = [["of", V], ["the", H], ["city", H], ["friendship", P], ["was", V]]
     assert score_box(box, "of hip was")["filled"] == 0
     assert score_box(box, "of our town hip was")["filled"] == 2
+
+
+def test_patches_read_one_at_a_time_are_not_guesses():
+    # two rows, "his men ____ rode away" over "they went ____ to camp", read left patch then right patch
+    box = [["his", V], ["men", V], ["all", H], ["rode", V], ["away", V],
+           ["they", V], ["went", V], ["back", H], ["to", V], ["camp", V]]
+    r = score_box(box, "his men they went rode away to camp")
+    assert (r["read"], r["filled"]) == (8, 0)
+    assert score_box(box, "his men they went home rode away to camp")["filled"] <= 1
+    assert score_box(box, "his men of rode away they went out to camp")["filled"] == 2

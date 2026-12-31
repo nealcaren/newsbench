@@ -56,7 +56,7 @@ def support(base, other):
 def judge(words, letters, hyp):
     """Classes for each output letter: r read, f filled in, e edge word read, g edge word filled, - other.
     Also the class of each output word: "h" where print was destroyed, with whether it is right."""
-    pair, extra = align(words, hyp[:3 * len(words) + 50])
+    pair, extra = align(words, hyp[:3 * len(words) + 50], anywhere=True)
     cls = [np.full(len(w), "-") for w in hyp]
     hidden = {}
     for g, js in extra.items():

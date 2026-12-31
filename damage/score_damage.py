@@ -69,12 +69,20 @@ def looped(text, finish):
     return best >= 10
 
 
-def align(gold, hyp):
+def stump(w, h):
+    """Is h what is left of a torn word w?"""
+    return len(h) < len(w) and partial_ratio(w, h) >= 75
+
+
+def align(gold, hyp, anywhere=False):
     """Place output words against gold words.
 
     Returns ({gold index: output index}, {gap position: [output indexes]}), a gap position g being
     the point before gold word g. Hidden words cost nothing to leave out; a tie goes to
-    the visible word, so a repeat of a common word isn't called a guess.
+    the visible word, so a repeat of a common word isn't called a guess. With anywhere=True, an output
+    word left over or put against a hidden word is moved to an unread visible word (or the stump of a
+    torn one) elsewhere in the box if it matches: print that survives in patches may be read one
+    patch at a time, which is another order, not invention.
     """
     n, m = len(gold), len(hyp)
     memo = {}
@@ -84,7 +92,7 @@ def align(gold, hyp):
         k = (w, hyp[j], st)
         if k not in memo:
             d = Levenshtein.normalized_distance(w, hyp[j])
-            if st == "partial" and len(hyp[j]) < len(w) and partial_ratio(w, hyp[j]) >= 75:
+            if st == "partial" and stump(w, hyp[j]):
                 d = min(d, .2)          # the stump of a torn word ("hip" of "friendship") is print, not a guess
             memo[k] = .3 + .6 * d if st == "hidden" else (d if d <= .5 else 1.7)
         return memo[k]
@@ -104,6 +112,27 @@ def align(gold, hyp):
             i -= 1
         else:
             j -= 1; extra.setdefault(i, []).append(j)
+    if anywhere:
+        free = {}
+        for g in range(n):
+            if g not in pair and gold[g][1] != "hidden":
+                free.setdefault(gold[g][0], []).append(g)
+        torn = [g for g in range(n) if g not in pair and gold[g][1] == "partial"]
+        spare = [(i, j) for i, j in pair.items() if gold[i][1] == "hidden" and gold[i][0] != hyp[j]]
+        spare += [(None, j) for js in extra.values() for j in js]
+        taken = set()
+        for i, j in sorted(spare, key=lambda x: x[1]):
+            g = next((g for g in free.get(hyp[j], []) if g not in taken), None)
+            if g is None:
+                g = next((g for g in torn if g not in taken and stump(gold[g][0], hyp[j])), None)
+            if g is None:
+                continue
+            taken.add(g)
+            if i is not None:
+                del pair[i]
+            pair[g] = j
+        moved = {j for j in pair.values()}
+        extra = {g: [j for j in js if j not in moved] for g, js in extra.items()}
     return pair, extra
 
 
@@ -117,7 +146,7 @@ def score_box(words, text, finish="stop"):
     r["visible"] = sum(s == "visible" for _, s in words)
     r["hidden"] = sum(s == "hidden" for _, s in words)
     # a loop adds nothing past this length, and the alignment is quadratic
-    pair, extra = align(words, hyp[:3 * len(words) + 50])
+    pair, extra = align(words, hyp[:3 * len(words) + 50], anywhere=True)
     pair, extra = {i: hyp[j] for i, j in pair.items()}, {g: [hyp[j] for j in js] for g, js in extra.items()}
     r["read"] = sum(words[i][1] == "visible" and words[i][0] == w for i, w in pair.items())
     r["right"] = sum(words[i][1] == "hidden" and words[i][0] == w for i, w in pair.items())

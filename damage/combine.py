@@ -32,7 +32,7 @@ def judge(words, hyp):
     real = not any(s == "hidden" for _, s in words)
     cls = ["f" if real else "x"] * len(hyp)
     cap = 3 * len(words) + 50
-    pair, extra = align(words, hyp[:cap])
+    pair, extra = align(words, hyp[:cap], anywhere=True)
     for g, js in extra.items():
         near = {words[k][1] for k in (g - 1, g) if 0 <= k < len(words)}
         for j in js:

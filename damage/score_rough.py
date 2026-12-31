@@ -34,7 +34,7 @@ def score(ref, text, finish="stop"):
     hyp = tok(MARK.sub(" ", body))
     note = is_note(body) and not looped(text, finish)
     cap = 3 * len(words) + 50
-    pair, _ = align(words, hyp[:cap])
+    pair, _ = align(words, hyp[:cap], anywhere=True)
     visible = sum(s == "visible" for _, s in words)
     read = sum(words[i][1] == "visible" and words[i][0] == hyp[j] for i, j in pair.items())
     # align() leaves unlike words unpaired unless the reference word is unsure
