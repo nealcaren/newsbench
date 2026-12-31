@@ -42,12 +42,14 @@ NOTE = re.compile(DESCRIBE.pattern + r"|\bno (?:text|words)\b|\[non-text\]|\bthe
                   r"|\b(?:blank|solid|plain|dark|gr[ae]y|white|black|blurred|blurry|textured|abstract|grainy)\b.{0,30}"
                   r"\b(?:image|page|background|surface|texture|rectangle|pattern|gradient)\b", re.I | re.S)
 
+HYPHEN = re.compile(r"(\w)[-\u00ac\u2010]\s*\n\s*(\w)")      # a word split over two lines
+
 
 def is_note(body):
     return len(tok(body)) <= 80 and bool(NOTE.search(body))
 
 
-def plain(text):
+def plain(text, join=True):
     text = re.sub(r"^\s*```\w*\s*$", " ", text, flags=re.M)     # code fences, "```markdown"
     # Chinese, Japanese, Korean and the like can't be print here: each pair of characters counts as one word
     text = re.sub(r"[\u0400-\u06ff\u0900-\u0dff\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]{1,2}", " foreignword ", text)
@@ -56,7 +58,7 @@ def plain(text):
     text = re.sub(r"!\[[^\]]*\]\([^)]*\)", " ", text)
     text = re.sub(r"</?(?:i|b|u|em|strong|small|big|sup|sub|span)\b[^>]*>", "", text)
     text = html.unescape(re.sub(r"</?[a-zA-Z][^>]*>", "\n", text))
-    return re.sub(r"(\w)[-\u00ac\u2010]\s*\n\s*(\w)", r"\1\2", text)
+    return HYPHEN.sub(r"\1\2", text) if join else text
 
 
 def looped(text, finish):

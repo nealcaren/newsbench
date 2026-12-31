@@ -46,6 +46,16 @@ words written anyway. When a reply loops, only the text before the loop is kept.
 No single model avoids inventing text; agreement between two does most of the work. `agree.py`
 empties a looping reply instead of trimming it, so it does not reproduce these rows exactly.
 
+To use a rule on real boxes, run `checked_text.py`. It keeps the capitals, punctuation and line
+breaks of the main reader, and the reader and its checkers are settings:
+
+```bash
+python damage/checked_text.py --reads <dir> --out <dir2>          # Qwen3.5, checked by LightOnOCR-3 or docTR
+python damage/checked_text.py --reads <dir> --out <dir2> --reader glm-ocr --checkers qwen-plain doctr
+```
+
+It drops a whole number (`1,500`) when any part of it isn't backed. `--gap "[...]"` marks the holes.
+
 ## The same models on whole NewsBench pages
 
 `page_boxes.py cut` finds and orders PP-DocLayout boxes on all 19 pages, `run_boxes.py` or
