@@ -12,7 +12,8 @@ from draw import FULL
 
 NOT_ENGLISH = {"p1850-10", "p1880-25", "p1890-28", "p1900-24", "p1920-10", "p1941-9"}
 
-for lo, hi in ((1770, 1879), (1880, 1919), (1920, 1963)):
+if __name__ == "__main__":
+  for lo, hi in ((1770, 1879), (1880, 1919), (1920, 1963)):
     ids = [f"p{a}-{i + 1}" for a, b, n in FULL if lo <= a and b <= hi for i in range(n)]
     ids = [i for i in ids if i not in NOT_ENGLISH]
     print(f"{lo}-{hi}", len(ids), random.Random(f"20270101-full-pages-{lo}").sample(ids, 4))
