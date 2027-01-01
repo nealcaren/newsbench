@@ -91,7 +91,9 @@ def items(a):
 def read(a):
     from chandra.model.schema import BatchInputItem
     from chandra.model.util import detect_repeat_token
-    from chandra.model.vllm import generate_vllm
+    import functools, chandra.model.vllm as cv    # the OpenAI client gives up on a request after 10 minutes
+    cv.OpenAI = functools.partial(cv.OpenAI, timeout=3600)
+    generate_vllm = cv.generate_vllm
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     done = {r["id"] for r in rows(out)}
