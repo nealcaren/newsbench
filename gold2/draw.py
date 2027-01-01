@@ -11,8 +11,9 @@ Writes <dir>/counts.json (pages per year), pages.jsonl (drawn), skipped.jsonl, s
 views/<id>-<n>.jpg: the area around the first random points, with the point marked, for choosing the patch.
 Stdlib plus Pillow. Safe to rerun: finished work is kept. Stays under the Library's 20 searches a minute.
 """
-import argparse, json, random, time, urllib.parse, urllib.request
+import argparse, http.client, json, random, threading, time, urllib.error, urllib.parse, urllib.request
 from calendar import monthrange
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 SLOTS = [(1770, 1799, 1), (1800, 1829, 1), (1830, 1849, 1), (1850, 1859, 1), (1860, 1869, 1), (1870, 1879, 1),
@@ -20,22 +21,27 @@ SLOTS = [(1770, 1799, 1), (1800, 1829, 1), (1830, 1849, 1), (1850, 1859, 1), (18
          (1931, 1940, 1), (1941, 1950, 1), (1951, 1963, 1)]
 SITE, PER, LIMIT = "https://www.loc.gov/collections/chronicling-america/", 100, 100_000
 AGENT = {"User-Agent": "newsbench-sampler/1.0"}
-last = [0.0]
+last, lock = [0.0], threading.Lock()
 
 
-def search(start, end, page=1):
-    q = urllib.parse.urlencode({"dl": "page", "start_date": start, "end_date": end, "c": PER, "sp": page, "fo": "json"})
+def search(start, end, page=1, rows=PER):
+    q = urllib.parse.urlencode({"dl": "page", "dates": f"{start}/{end}", "c": rows, "sp": page, "fo": "json",
+                                "at": "pagination,results"})      # start_date and end_date are ignored by the JSON reply
     for attempt in range(4):
-        time.sleep(max(0, last[0] + 3.5 - time.time())); last[0] = time.time()
+        with lock:                                        # one search every 3.5 seconds, whatever the thread
+            time.sleep(max(0, last[0] + 3.5 - time.time())); last[0] = time.time()
         try:
             r = json.load(urllib.request.urlopen(urllib.request.Request(f"{SITE}?{q}", headers=AGENT), timeout=90))
             return int(r["pagination"]["of"]), r["results"]
         except urllib.error.HTTPError as e:
             if e.code == 429:
                 raise SystemExit("429 from loc.gov: blocked for an hour. Rerun after that; finished work is kept.")
+            if e.code == 404 and attempt == 1:            # past the last result, or nothing in these dates
+                print("404", start, end, "page", page, flush=True)
+                return 0, []
             if attempt == 3:
                 raise
-        except (OSError, ValueError, KeyError):
+        except (OSError, ValueError, KeyError, http.client.HTTPException):
             if attempt == 3:
                 raise
         time.sleep(15 * (attempt + 1))
@@ -51,7 +57,7 @@ def pick(rng, year, total, cache):
     if total > LIMIT:
         for span in months(year):
             if span[0] not in cache:
-                cache[span[0]] = search(*span)[0]
+                cache[span[0]] = search(*span, rows=1)[0]
             if k < cache[span[0]]:
                 break
             k -= cache[span[0]]
@@ -60,6 +66,8 @@ def pick(rng, year, total, cache):
         if cache[span[0]] > LIMIT:
             raise SystemExit(f"{span[0]}: over {LIMIT} pages in a month; split it by day")
     _, rows = search(*span, page=k // PER + 1)
+    if any(not span[0] <= str(r.get("date"))[:10] <= span[1] for r in rows):
+        raise SystemExit(f"{span}: the reply holds pages from other dates")
     return rows[k % PER] if k % PER < len(rows) else None
 
 
@@ -85,9 +93,10 @@ def main():
         (a.out / d).mkdir(parents=True, exist_ok=True)
     cf, pf = a.out / "counts.json", a.out / "pages.jsonl"
     counts = json.loads(cf.read_text()) if cf.exists() else {}
-    for y in range(SLOTS[0][0], SLOTS[-1][1] + 1):
-        if str(y) not in counts:
-            counts[str(y)] = search(f"{y}-01-01", f"{y}-12-31")[0]
+    todo = [y for y in range(SLOTS[0][0], SLOTS[-1][1] + 1) if str(y) not in counts]
+    with ThreadPoolExecutor(3) as ex:                     # replies are slow; the spacing in search() still holds
+        for y, n in zip(todo, ex.map(lambda y: search(f"{y}-01-01", f"{y}-12-31", rows=1)[0], todo)):
+            counts[str(y)] = n
             cf.write_text(json.dumps(counts))
     print("pages", sum(counts.values()), flush=True)
 
@@ -122,7 +131,7 @@ def main():
                             data = urllib.request.urlopen(req, timeout=180).read()
                             (a.out / "scans" / f"{sid}.jpg").write_bytes(data)
                             im = Image.open(a.out / "scans" / f"{sid}.jpg").convert("RGB")
-                        except (OSError, ValueError) as e:
+                        except (OSError, ValueError, http.client.HTTPException) as e:
                             why = f"image failed: {e}"
                 if why is None:
                     break
