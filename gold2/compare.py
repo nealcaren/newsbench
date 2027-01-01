@@ -12,6 +12,7 @@ three main readers agree on the word, its capitals and punctuation come from the
 a spot where it found no print under three or more agreed words, or found three or more words nobody else has.
 Not spots: the same letters with other spacing at a hyphen, after a stop or in spaced-out letters ("Hand- some",
 "said.“That", "J U S T"), the number or length of leader dots, ¢ for c,
+29 1/2 or typeset maths for 29½, a space after @ or in an ad's date code ("mh26 1m"),
 and a block one reader only put in another place, such as a table read by column. Two readers decide both.
 
 --full, for the 300 patches: a spot-check passage in every second patch, about 10% of the agreed text, and one
@@ -45,9 +46,30 @@ def key(w):
     return re.sub(r"[^0-9a-z]+", "", unicodedata.normalize("NFD", w))
 
 
+FRACS = {"1/2": "½", "1/4": "¼", "3/4": "¾", "1/8": "⅛", "3/8": "⅜", "5/8": "⅝", "7/8": "⅞"}
+FRAC = "(" + "|".join(FRACS) + r")(?![\d/])"
+
+
+def plain(text):
+    """One way of typing a price: $29\\frac{1}{2}c$, 29 1/2c and 291/2c are 29½c, and $2@ 3 is $2@3."""
+    def math(m):
+        t = re.sub(r"\\frac\s*\{\s*(\d+)\s*\}\s*\{\s*(\d+)\s*\}", r" \1/\2 ", m[1])
+        t = re.sub(r"\^\s*\{?\s*(\d/\d)\s*\}?", r" \1 ", t)
+        return t.replace("\\", "")
+    text = text.replace("\\$", "\x01")                          # a printed dollar sign inside typeset maths
+    text = re.sub(r"\$([^$]*[\\^\x01][^$]*)\$", math, text)
+    if "\\frac" in text:                                     # maths that was opened and never closed
+        text = math(re.match(r"(.*)", re.sub(r"\$(?=\s)", " ", text), re.S))
+    text = re.sub(r"\x01\s*", "$", text)
+    text = re.sub(r"(?<![\d/])(\d*?)" + FRAC, lambda m: m[1] + FRACS[m[2]], text)
+    text = re.sub(r"(?<=\d)[ \t]+(?=[½¼¾⅛⅜⅝⅞])|(?<=[½¼¾⅛⅜⅝⅞])[ \t]+(?=[cd]\b|[@;,]|\.(?!\.))", "", text)
+    text = re.sub(r"(?<=[\d½¼¾⅛⅜⅝⅞])\s*@\s*(?=[\d$.½¼¾⅛⅜⅝⅞])", "@", text)
+    return re.sub(r"(?:\s\.{2,}(?=\s|$)){6,}", " ...", text)                            # a reader stuck on leader dots
+
+
 def tokens(read):
     """[(compared form, printed form)]. A reply that loops is cut where it starts repeating."""
-    text = NOTE.sub(" ", read.get("text", ""))
+    text = plain(NOTE.sub(" ", read.get("text", "")))
     text = re.sub(r"(\w)[-\u00ad\u2010\u00ac]\s*\n\s*(\w)", r"\1\2", text)
     text = re.sub(r"([\u2012-\u2015])(?=\S)", r"\1" + TIGHT + " ", text)          # words on both sides of a dash are two words
     text = re.sub(r"(?<=\w)(\.{2,})(?=[^\s.])", r"\1 ", text)                           # so are words on both sides of leader dots
@@ -133,7 +155,7 @@ def tidy(segs):
         if kind == "spot":
             same = len({tuple(ks(g)) for g in s}) == 1
             two, _ = pair(s)
-            loose = any("-" in w.strip("-") or w.endswith("-") or re.search(r"[.,;:][\"“”'‘’]*[A-Za-z]{2}", w) or (len(k) == 1 and k.isalpha() and k not in "aio") for g in s for k, w in g)
+            loose = any("-" in w.strip("-") or w.endswith("-") or re.search(r"[.,;:][\"“”'‘’]*([A-Za-z]{2}|\d)", w) or re.search(r"\d[a-z]|[a-z]\d", k) or (len(k) == 1 and k.isalpha() and k not in "aio") for g in s for k, w in g)
             if same or two and loose and len({"".join(ks(g)) for g in s}) == 1:
                 kind, s = "agreed", list(two or s[0])
                 if not s:
