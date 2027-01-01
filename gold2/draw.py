@@ -105,9 +105,11 @@ def pick(rng, year, total, cache):
             left, total, k = left[len(half):], total - cache[name], k - cache[name]
         span = (left[0][0], left[-1][1])
     _, rows = search(*span, page=k // PER + 1)
-    if any(not span[0] <= str(r.get("date"))[:10] <= span[1] for r in rows):
-        raise SystemExit(f"{span}: the reply holds pages from other dates")
-    return rows[k % PER] if k % PER < len(rows) else None
+    odd = [r for r in rows if not span[0] <= str(r.get("date"))[:10] <= span[1]]
+    if len(odd) > len(rows) // 10:                        # the Library ignored the dates; a few stray records are its own errors
+        raise SystemExit(f"{span}: {len(odd)} of {len(rows)} pages in the reply are from other dates")
+    row = rows[k % PER] if k % PER < len(rows) else None
+    return dict(row, stray=True) if row in odd else row
 
 
 def first(v):
@@ -125,6 +127,8 @@ def judge(row, titles, attempt):
     """(why the page can't be used or None, languages, title number, image address)"""
     if row is None:
         return "no such result", [], "", None
+    if row.get("stray"):
+        return f"its date, {row.get('date')}, is outside the dates searched", [], "", None
     lang = [str(l).lower() for l in (row.get("language") or [])]
     lccn, url, why = first(row.get("number_lccn")), full_size(row), None
     if lang and "english" not in lang:
