@@ -34,6 +34,7 @@ def main():
     a = ap.parse_args()
     load = lambda p: json.loads(p.read_text()) if p.exists() else {}
     data, keys, settled = load(a.page / "data.json"), load(a.dir / "key.json"), load(a.page / "settled.json")
+    pages = (a.page / "pages.json").exists()
     got = {}
     for l in a.answers.read_text().splitlines():
         if "{" in l:
@@ -42,7 +43,10 @@ def main():
     print("id", "words", *MAIN)
     for d in data:
         ans = got.get(d["id"])
-        if not ans or not ans.get("marked"):
+        asks = [x for x in d["text"] if "q" in x and x["q"] not in settled]
+        if not ans and pages and not asks:
+            ans = {"spots": {}}   # full pages: a box with nothing to settle is never opened
+        if not ans or not (ans.get("marked") or pages):
             continue
         n, wrong, k = 0, dict.fromkeys(MAIN, 0), keys[d["id"]]
         for x in d["text"]:

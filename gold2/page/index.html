@@ -46,20 +46,24 @@ const cur=()=>D[p],ans=()=>A[cur().id]??=blank(),qs=d=>(d.text||[]).filter(x=>x.
 // steps: 0 mark unreadable, 1..n spots, n+1 spot check, n+2 finished
 // a whole page (d.page): 0 reading order, 1 print in no box, 2.. text in two boxes, then finished
 const parts=d=>['order','gaps',...d.repeats.map((_,i)=>'repeat'+i)];
-const last=d=>d.page?parts(d).length-1:qs(d).length+(d.check?1:0),done=d=>{const a=A[d.id];return d.page?!!a&&parts(d).every(k=>a[k]):!!a&&a.marked&&qs(d).every(s=>a.spots[s.q])&&(!d.check||!!a.check)};
-const resume=d=>{const a=A[d.id];if(d.page){const i=parts(d).findIndex(k=>!a?.[k]);return i<0?parts(d).length:i}if(!a?.marked)return 0;const i=qs(d).findIndex(s=>!a.spots[s.q]);return i>=0?i+1:d.check&&!a.check?last(d):last(d)+1};
+// On full pages only boxes with a place to settle are opened; the rest count as done and are listed in the page's answer as notLooked.
+// Marking print is then an optional button on a question: marking 'offered' or 'used'. 'marked' stays true only for boxes marked before any text was shown.
+const idle=d=>!!P&&!d.page&&!d.check&&!qs(d).length;
+const last=d=>d.page?parts(d).length-1:qs(d).length+(d.check?1:0),done=d=>{const a=A[d.id];return d.page?!!a&&parts(d).every(k=>a[k]):idle(d)||!!a&&(!!P||a.marked)&&qs(d).every(s=>a.spots[s.q])&&(!d.check||!!a.check)};
+const resume=d=>{const a=A[d.id];if(d.page){const i=parts(d).findIndex(k=>!a?.[k]);return i<0?parts(d).length:i}if(!P&&!a?.marked)return 0;const i=qs(d).findIndex(s=>!a?.spots[s.q]);return i>=0?i+1:d.check&&!a?.check?last(d):last(d)+1};
 // active time only: stops when the page is hidden or nothing happens for a minute
 let seen=Date.now();const beat=()=>{const n=Date.now();if(clock&&ready&&!document.hidden){const a=A[clock.id]??=blank();a.t[clock.k]=(a.t[clock.k]||0)+Math.min(n-seen,n-Math.max(seen,act)>60000?0:n-seen)}seen=n};
 let act=Date.now();for(const e of['pointermove','pointerdown','keydown','wheel'])addEventListener(e,()=>act=Date.now(),{passive:true});
 setInterval(beat,1000);document.addEventListener('visibilitychange',()=>{beat();seen=Date.now()});
-const save=()=>{beat();const id=cur().id,v=JSON.parse(JSON.stringify(A[id]));v.at=new Date().toISOString();try{localStorage.setItem('npc-'+id,JSON.stringify(v))}catch{}
+const save=()=>{beat();const id=cur().id;if(cur().page)A[id].notLooked=cur().ids.filter(i=>{const d=D.find(x=>x.id===i);return idle(d)&&!A[i]?.marked});
+ const v=JSON.parse(JSON.stringify(A[id]));v.at=new Date().toISOString();try{localStorage.setItem('npc-'+id,JSON.stringify(v))}catch{}
  if(!db){$('save').textContent='Not saved online. Answers are kept in this browser only.';return}
  $('save').textContent='Saving…';queue=queue.then(()=>db.doc(home+'/'+id).set(v)).then(()=>$('save').textContent='Saved',()=>$('save').textContent='Could not save. Kept in this browser; your next answer tries again.')};
 const SET=20,pilotAt=()=>{const i=D.findIndex(d=>d.pilot);return i<0?D.length:i};
 const sets=()=>{if(P){let at=0;return P.map(g=>{const f=at;at+=g.ids.length+1;return[f,at,`${g.title.split(/[.(\[]/)[0].trim()}, ${g.date.slice(0,4)}`]})}const o=[],m=pilotAt();for(let i=0;i<m;i+=SET)o.push([i,Math.min(m,i+SET),`Set ${o.length+1}`]);if(m<D.length)o.push([m,D.length,'Pilot patches']);return o};
-const nav=()=>{const L=sets(),c=L.findIndex(x=>p>=x[0]&&p<x[1]),[from,to]=L[c];$('set').replaceChildren(...L.map((x,i)=>{const n=D.slice(x[0],x[1]).filter(done).length,o=el('option','',`${x[2]}: ${n} of ${x[1]-x[0]} done`);o.value=i;return o}));$('set').value=c;
+const nav=()=>{const L=sets(),c=L.findIndex(x=>p>=x[0]&&p<x[1]),[from,to]=L[c];$('set').replaceChildren(...L.map((x,i)=>{const u=D.slice(x[0],x[1]).filter(d=>!idle(d)),n=u.filter(done).length,o=el('option','',`${x[2]}: ${n} of ${u.length} done`);o.value=i;return o}));$('set').value=c;
  $('set').onchange=e=>{beat();const x=L[e.target.value];p=x[0]+Math.max(0,D.slice(x[0],x[1]).findIndex(d=>!done(d)));step=resume(D[p]);draw()};
- $('nav').replaceChildren(...D.slice(from,to).map((d,i)=>{i+=from;const b=el('button',done(d)?'done':'',P?(d.page?'Whole page':d.n):i+1);if(d.page)b.style.padding='0 10px';if(i===p)b.setAttribute('aria-current','true');b.title=done(d)?'Finished':'Not finished';b.onclick=()=>{beat();p=i;step=resume(d);draw()};return b}));const n=$('nav').parentNode,c0=$('nav').querySelector('[aria-current]');if(P&&c0)n.scrollLeft=c0.offsetLeft-n.clientWidth/2};
+ $('nav').replaceChildren(...D.slice(from,to).flatMap((d,i)=>{i+=from;if(idle(d)&&i!==p)return[];const b=el('button',done(d)?'done':'',P?(d.page?'Whole page':d.n):i+1);if(d.page)b.style.padding='0 10px';if(i===p)b.setAttribute('aria-current','true');b.title=done(d)?'Finished':'Not finished';b.onclick=()=>{beat();p=i;step=resume(d);draw()};return b}));const n=$('nav').parentNode,c0=$('nav').querySelector('[aria-current]');if(P&&c0)n.scrollLeft=c0.offsetLeft-n.clientWidth/2};
 const size=()=>{const s=$('sheet'),w=$('scan').clientWidth;s.style.width=Math.min(w,cur().w)*$('zoom').value/100+'px'};
 const scan=(y,draggable,q)=>{const d=cur(),m=M[d.id]?.[q],s=$('sheet');let im=s.querySelector('img');
  if(im?.dataset.id!==d.id){im=el('img');im.dataset.id=d.id;im.width=d.w;im.height=d.h;im.style.height='auto';im.draggable=false;im.alt='Scan of the newspaper patch';im.src='img/'+d.id+'.jpg'}
@@ -98,19 +102,20 @@ const back=()=>{const b=el('button','plain','Back');b.onclick=()=>{beat();step--
 const draw=()=>{const d=cur(),S=qs(d),w=$('work'),a=ans();nav();w.replaceChildren();w.scrollTop=0;keys={};
  $('zoom').max=P?600:250;if(d.page){$('where').textContent=`Whole page, ${d.title}, ${d.date}`;clock={id:d.id,k:parts(d)[step]??'end'};wholePage();return}
  if(P)$('where').textContent=`Box ${d.n} of ${d.of}`;else $('where').textContent=`Patch ${p+1} of ${D.length}`+(step>0?`, ${String(d.date).slice(0,4)}`:'');
- clock={id:d.id,k:step===0?'mark':step<=S.length?S[step-1].q:step===last(d)&&d.check?'check':'end'};
- if(step===0){scan(null,true);w.append(el('h2','','Mark print that can’t be read'),el('p','','Drag a box over any print you can’t read, even if you could guess it. Click a box to remove it. Do this before you see any text.'));
-  const r=el('div','row'),b=el('button','go','Done marking');b.onclick=()=>{a.marked=true;save();next()};r.append(b);w.append(r);keys.Enter=b;return}
+ clock={id:d.id,k:step===0?(P?'markLater':'mark'):step<=S.length?S[step-1].q:step===last(d)&&d.check?'check':'end'};
+ if(step===0){scan(null,true);w.append(el('h2','','Mark print that can’t be read'),el('p','','Drag a box over any print you can’t read, even if you could guess it. Click a box to remove it. '+(P?'':'Do this before you see any text.')));
+  const r=el('div','row'),b=el('button','go',P?'Back to the question':'Done marking');b.onclick=()=>{if(P){if(a.boxes.length)a.marking='used';save();step=from;draw()}else{a.marked=true;save();next()}};r.append(b);w.append(r);keys.Enter=b;return}
  if(step<=S.length){const s=S[step-1],i=d.text.indexOf(s),got=a.spots[s.q];scan(s.y,false,s.q);
   w.append(el('h2','',`Which matches the print? ${step} of ${S.length}`));
   const side=(from,dir)=>{let o=[];for(let j=i+dir;j>=0&&j<d.text.length&&o.join(' ').split(' ').length<9;j+=dir){const x=d.text[j],c=a.spots[x.q]??(x.q in R?{text:x.o[R[x.q]]}:null),v=x.t??(c?c.unreadable?'[unreadable]':c.text:'[…]');dir<0?o.unshift(v):o.push(v)}const t=o.join(' ').split(' ').filter(Boolean);return(dir<0?t.slice(-9):t.slice(0,9)).join(' ')};
   const n=el('p','near');n.append(side(i,-1)+' ',el('b','',' ? '),' '+side(i,1));w.append(n);
-  const put=v=>{a.spots[s.q]=v;save();next()};
+  const put=v=>{a.spots[s.q]=v;if(P&&!a.marked)a.marking??='offered';save();next()};
   s.o.forEach((o,k)=>{const b=el('button','opt');b.append(el('kbd','',k+1),el('span','',o||'(nothing printed here)'));b.setAttribute('aria-pressed',got?.pick===k);b.onclick=()=>put({pick:k,text:o});w.append(b);keys[k+1]=b});
   const u=el('button','opt');u.append(el('kbd','','U'),el('span','','Can’t be read'));u.setAttribute('aria-pressed',!!got?.unreadable);u.onclick=()=>put({unreadable:true,text:''});w.append(u);keys.u=u;
   const l=el('label','','None of these: type what is printed');l.htmlFor='typed';const t=el('textarea');t.id='typed';t.rows=2;t.value=got&&got.pick==null?got.text:'';
   t.onfocus=()=>{if(!t.value&&s.o.length)t.value=s.o.reduce((x,y)=>y.length>x.length?y:x,'')};
-  const r=el('div','row'),ok=el('button','go','Use typed text');ok.onclick=()=>{if(t.value.trim())put({typed:true,text:t.value.trim()})};r.append(back(),ok);
+  const r=el('div','row'),ok=el('button','go','Use typed text');ok.onclick=()=>{if(t.value.trim())put({typed:true,text:t.value.trim()})};if(!P||step>1)r.append(back());r.append(ok);
+  if(P){const m=el('button','plain','Mark other print that can’t be read');m.onclick=()=>{beat();from=step;step=0;draw()};r.append(m)}
   w.append(l,t,el('small','','Keep misprints and old spellings as printed, but write the old long s (ſ) as s. Write fractions like 42 3/4. If only some letters can be read, type one ? for each letter that can’t, as in Al?o. A solid red box marks the word on the scan. A dashed box or a red band means the place is only approximate.'),r);return}
  if(step===last(d)&&d.check){scan(d.check.y,false,'check');w.append(el('h2','','Spot check'),el('p','','Read this passage against the scan and fix anything that differs from the print, including misprints that were quietly corrected. Some passages hold an error we planted on purpose, to measure how many get caught. Skip the […] gaps. The red boxes on the scan show its lines.'));
   const t=el('textarea');t.id='passage';t.rows=8;t.value=a.check?.text??d.check.t;t.setAttribute('aria-label','Passage');
@@ -118,7 +123,7 @@ const draw=()=>{const d=cur(),S=qs(d),w=$('work'),a=ans();nav();w.replaceChildre
  scan(null,false);const left=D.filter(x=>!done(x)).length;
  w.append(el('h2','',left?(P?'Box finished':'Patch finished'):P?'All pages finished':'All patches finished'),el('p','',left?`${left} left. You can stop here and come back later.`:'Thank you. Everything is checked, and the answers are saved.'));
  const r=el('div','row');r.append(back());if(left){const b=el('button','go','Next patch');b.onclick=()=>{beat();p=D.findIndex((x,i)=>!done(x)&&i>p);if(p<0)p=D.findIndex(x=>!done(x));step=resume(cur());draw()};r.append(b);keys.Enter=b}w.append(r)};
-let keys={};addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey||/TEXTAREA|INPUT/.test(e.target.tagName)||e.repeat)return;if(e.key==='Enter'&&e.target.tagName==='BUTTON')return;const b=keys[e.key]||keys[e.key.toLowerCase()];if(b){e.preventDefault();b.click()}});
+let keys={},from=1;addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey||/TEXTAREA|INPUT/.test(e.target.tagName)||e.repeat)return;if(e.key==='Enter'&&e.target.tagName==='BUTTON')return;const b=keys[e.key]||keys[e.key.toLowerCase()];if(b){e.preventDefault();b.click()}});
 $('zoom').oninput=size;const ro=new ResizeObserver(()=>D.length&&size());ro.observe($('scan'));
 (async()=>{
  const SKIP=['p1850-10','p1880-25','p1890-28']; // not in English, though the Library lists the paper as English
