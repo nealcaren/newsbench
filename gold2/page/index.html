@@ -78,8 +78,8 @@ const draw=()=>{const d=cur(),S=qs(d),w=$('work'),a=ans();nav();w.replaceChildre
   const l=el('label','','None of these: type what is printed');l.htmlFor='typed';const t=el('textarea');t.id='typed';t.rows=2;t.value=got&&got.pick==null?got.text:'';
   t.onfocus=()=>{if(!t.value&&s.o.length)t.value=s.o.reduce((x,y)=>y.length>x.length?y:x,'')};
   const r=el('div','row'),ok=el('button','go','Use typed text');ok.onclick=()=>{if(t.value.trim())put({typed:true,text:t.value.trim()})};r.append(back(),ok);
-  w.append(l,t,el('small','','Keep misprints and old spellings as printed. The red band on the scan is only roughly in the right place.'),r);return}
- if(step===last(d)&&d.check){scan(d.check.y,false);w.append(el('h2','','Spot check'),el('p','','Read this passage against the scan and fix anything that differs from the print. Skip the […] gaps.'));
+  w.append(l,t,el('small','','Keep misprints and old spellings as printed, but write the old long s (ſ) as s. The red band on the scan is only roughly in the right place.'),r);return}
+ if(step===last(d)&&d.check){scan(d.check.y,false);w.append(el('h2','','Spot check'),el('p','','Read this passage against the scan and fix anything that differs from the print, including misprints that were quietly corrected. Skip the […] gaps.'));
   const t=el('textarea');t.id='passage';t.rows=8;t.value=a.check?.text??d.check.t;t.setAttribute('aria-label','Passage');
   const r=el('div','row'),b=el('button','go','Passage now matches the print');b.onclick=()=>{a.check={text:t.value,changed:t.value!==d.check.t};save();next()};r.append(back(),b);w.append(t,r);return}
  scan(null,false);const left=D.filter(x=>!done(x)).length;
