@@ -40,6 +40,12 @@ def like(a, b):
     return SequenceMatcher(None, a, b, autojunk=False).ratio() if a and b else 0
 
 
+def no_specks(words):
+    """Without the specks that docTR took for words."""
+    tall = median(w[4] - w[2] for w in words) if words else 0
+    return [w for w in words if w[4] - w[2] >= .4 * tall]
+
+
 def hull(words, size, row):
     """One box for each line the words are on."""
     W, H = size
@@ -95,7 +101,7 @@ def mark(d, read):
         next_to = a == n - 1 and (b == n or n == len(flat)) or n == 0 and b == 0
         whole = hi - lo > 1 and next_to                   # nothing unplaced on either side: all docTR has between is the open word
         if whole and max((like("".join(key(w[0]) for w in order[lo + 1:hi]), o) for o in opts), default=0) >= .4:
-            out[x["q"]] = {"b": hull(order[lo + 1:hi], read["size"], row)}
+            out[x["q"]] = {"b": hull(no_specks(order[lo + 1:hi]), read["size"], row)}
         elif pick and top >= LOOKS and max(map(len, opts)) > 1:
             out[x["q"]] = {"b": hull(order[pick[0]:pick[1]], read["size"], row)}
         else:
@@ -113,7 +119,13 @@ def mark(d, read):
                 before, after = [k for k in known if k < inside[0]], [k for k in known if k > inside[-1]]
                 lo = max(m[before[-1]] + 1 if before else 0, m[inside[0]] - (inside[0] - run[0]))
                 hi = min(m[after[0]] if after else len(order), m[inside[-1]] + (run[-1] - inside[-1]) + 1)
-                got = order[lo:hi]
+                # a word cut by a line end is two words to docTR: take both halves of the passage's first and last word
+                first, last = flat[run[0]][0], flat[run[-1]][0]
+                if lo - 1 > (m[before[-1]] if before else -1) and like(key(order[lo - 1][0]) + key(order[lo][0]), first) > max(.8, like(key(order[lo][0]), first)):
+                    lo -= 1
+                if 0 < hi < (m[after[0]] if after else len(order)) and like(key(order[hi - 1][0]) + key(order[hi][0]), last) > max(.8, like(key(order[hi - 1][0]), last)):
+                    hi += 1
+                got = no_specks(order[lo:hi])
                 fits = .6 < len(got) / max(1, run[-1] - run[0] + 1) < 1.6 and len(inside) >= .6 * len(run)
                 if got:
                     out["check"] = {"b": hull(got, read["size"], row), **({} if fits else {"r": 1})}
