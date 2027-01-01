@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Settle the places where a reading has a fraction, without asking (Neal, 2027-01-01).
 
-    python3 gold2/fractions.py --page <page dir>
+    python3 gold2/settle_fractions.py --page <page dir>
 
 Where the readings with a fraction all agree and the others have none, that reading goes in the text. Where they
 give different fractions, the place stays unsettled. Writes <page>/fractions.json, {"<place id>": <option number>

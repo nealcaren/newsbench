@@ -128,7 +128,7 @@ $('zoom').oninput=size;const ro=new ResizeObserver(()=>D.length&&size());ro.obse
 (async()=>{
  const SKIP=['p1850-10','p1880-25','p1890-28']; // not in English, though the Library lists the paper as English
  D=(await(await fetch('data.json')).json()).filter(d=>!SKIP.includes(d.id));
- try{const r=await fetch('pages.json');if(r.ok){P=(await r.json()).sort((a,b)=>a.ids.length-b.ids.length);const by=Object.fromEntries(D.map(d=>[d.id,d]));D=P.flatMap(g=>[...g.ids.map((i,n)=>({...by[i],n:n+1,of:g.ids.length})),{...g,page:true}]);document.querySelector('h1').textContent='Newspaper page checker'}}catch{}
+ try{const r=await fetch('pages.json');if(r.ok){P=await r.json();const by=Object.fromEntries(D.map(d=>[d.id,d]));D=P.flatMap(g=>[...g.ids.map((i,n)=>({...by[i],n:n+1,of:g.ids.length})),{...g,page:true}]);document.querySelector('h1').textContent='Newspaper page checker'}}catch{}
  try{const r=await fetch('marks.json');if(r.ok)M=await r.json()}catch{}
  try{const r=await fetch('settled.json');if(r.ok)R=await r.json()}catch{}
  for(const f of['fractions','order'])try{const r=await fetch(f+'.json');if(r.ok)Object.assign(R,await r.json())}catch{} // null: left unsettled
