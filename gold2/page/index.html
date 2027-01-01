@@ -12,6 +12,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,Arial,
 header{border-top:8px solid var(--ink);padding:10px 16px;display:flex;flex-wrap:wrap;gap:4px 18px;align-items:baseline}
 h1{font-size:20px;font-weight:800;margin:0}header span{color:var(--mid);font-size:14px}#save{margin-left:auto}
 nav{display:flex;gap:4px;padding:0 16px 10px;overflow-x:auto}
+select{font:inherit;min-height:36px;color:inherit;background:var(--bg);border:1px solid var(--ink);border-radius:2px;padding:0 8px;margin-right:8px}
 nav button{flex:none;min-width:36px;padding:0;min-height:36px;font-weight:600;background:var(--soft)}
 nav .done{background:var(--ink);color:var(--bg)}nav [aria-current]{outline:3px solid var(--red);outline-offset:-3px}
 main{flex:1;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);min-height:0;border-top:1px solid var(--ink)}
@@ -33,11 +34,11 @@ label{display:block;font-weight:600;margin:14px 0 6px}small{color:var(--mid);fon
 @media(max-width:640px){main{grid-template-columns:minmax(0,1fr);grid-template-rows:45% 55%}}
 </style></head><body>
 <header><h1>Newspaper patch checker</h1><span id="where"></span><label style="margin:0;font-size:14px;font-weight:400">Zoom <input id="zoom" type="range" min="50" max="250" value="100"></label><span id="save" role="status">Loading saved answers…</span></header>
-<nav id="nav" aria-label="Patches"></nav>
+<nav><select id="set" aria-label="Set of patches"></select><span id="nav" style="display:flex;gap:4px" aria-label="Patches"></span></nav>
 <main><div id="scan" tabindex="0" aria-label="Scan"><div id="sheet"></div></div><div id="work"></div></main>
 <script>{
 const $=i=>document.getElementById(i),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
-let D=[],A={},db=null,ready=false,p=0,step=0,clock=null,queue=Promise.resolve();
+let D=[],A={},db=null,home='',ready=false,p=0,step=0,clock=null,queue=Promise.resolve();
 const blank=()=>({boxes:[],marked:false,spots:{},check:null,t:{}});
 const cur=()=>D[p],ans=()=>A[cur().id]??=blank(),qs=d=>d.text.filter(x=>x.q);
 // steps: 0 mark unreadable, 1..n spots, n+1 spot check, n+2 finished
@@ -49,8 +50,12 @@ let act=Date.now();for(const e of['pointermove','pointerdown','keydown','wheel']
 setInterval(beat,1000);document.addEventListener('visibilitychange',()=>{beat();seen=Date.now()});
 const save=()=>{beat();const id=cur().id,v=JSON.parse(JSON.stringify(A[id]));v.at=new Date().toISOString();try{localStorage.setItem('npc-'+id,JSON.stringify(v))}catch{}
  if(!db){$('save').textContent='Not saved online. Answers are kept in this browser only.';return}
- $('save').textContent='Saving…';queue=queue.then(()=>db.doc('answers/'+id).set(v)).then(()=>$('save').textContent='Saved',()=>$('save').textContent='Could not save. Kept in this browser; your next answer tries again.')};
-const nav=()=>{$('nav').replaceChildren(...D.map((d,i)=>{const b=el('button',done(d)?'done':'',i+1);if(i===p)b.setAttribute('aria-current','true');b.title=done(d)?'Finished':'Not finished';b.onclick=()=>{beat();p=i;step=resume(d);draw()};return b}))};
+ $('save').textContent='Saving…';queue=queue.then(()=>db.doc(home+'/'+id).set(v)).then(()=>$('save').textContent='Saved',()=>$('save').textContent='Could not save. Kept in this browser; your next answer tries again.')};
+const SET=20,pilotAt=()=>{const i=D.findIndex(d=>d.pilot);return i<0?D.length:i};
+const sets=()=>{const o=[],m=pilotAt();for(let i=0;i<m;i+=SET)o.push([i,Math.min(m,i+SET),`Set ${o.length+1}`]);if(m<D.length)o.push([m,D.length,'Pilot patches']);return o};
+const nav=()=>{const L=sets(),c=L.findIndex(x=>p>=x[0]&&p<x[1]),[from,to]=L[c];$('set').replaceChildren(...L.map((x,i)=>{const n=D.slice(x[0],x[1]).filter(done).length,o=el('option','',`${x[2]}: ${n} of ${x[1]-x[0]} done`);o.value=i;return o}));$('set').value=c;
+ $('set').onchange=e=>{beat();const x=L[e.target.value];p=x[0]+Math.max(0,D.slice(x[0],x[1]).findIndex(d=>!done(d)));step=resume(D[p]);draw()};
+ $('nav').replaceChildren(...D.slice(from,to).map((d,i)=>{i+=from;const b=el('button',done(d)?'done':'',i+1);if(i===p)b.setAttribute('aria-current','true');b.title=done(d)?'Finished':'Not finished';b.onclick=()=>{beat();p=i;step=resume(d);draw()};return b}))};
 const size=()=>{const s=$('sheet'),w=$('scan').clientWidth;s.style.width=Math.min(w,cur().w)*$('zoom').value/100+'px'};
 const scan=(y,draggable)=>{const d=cur(),s=$('sheet');let im=s.querySelector('img');
  if(im?.dataset.id!==d.id){im=el('img');im.dataset.id=d.id;im.width=d.w;im.height=d.h;im.style.height='auto';im.draggable=false;im.alt='Scan of the newspaper patch';im.src='img/'+d.id+'.jpg'}
@@ -79,7 +84,7 @@ const draw=()=>{const d=cur(),S=qs(d),w=$('work'),a=ans();nav();w.replaceChildre
   t.onfocus=()=>{if(!t.value&&s.o.length)t.value=s.o.reduce((x,y)=>y.length>x.length?y:x,'')};
   const r=el('div','row'),ok=el('button','go','Use typed text');ok.onclick=()=>{if(t.value.trim())put({typed:true,text:t.value.trim()})};r.append(back(),ok);
   w.append(l,t,el('small','','Keep misprints and old spellings as printed, but write the old long s (ſ) as s. If only some letters can be read, type one ? for each letter that can’t, as in Al?o. The red band on the scan is only roughly in the right place.'),r);return}
- if(step===last(d)&&d.check){scan(d.check.y,false);w.append(el('h2','','Spot check'),el('p','','Read this passage against the scan and fix anything that differs from the print, including misprints that were quietly corrected. Skip the […] gaps.'));
+ if(step===last(d)&&d.check){scan(d.check.y,false);w.append(el('h2','','Spot check'),el('p','','Read this passage against the scan and fix anything that differs from the print, including misprints that were quietly corrected. Some passages hold an error we planted on purpose, to measure how many get caught. Skip the […] gaps.'));
   const t=el('textarea');t.id='passage';t.rows=8;t.value=a.check?.text??d.check.t;t.setAttribute('aria-label','Passage');
   const r=el('div','row'),b=el('button','go','Passage now matches the print');b.onclick=()=>{a.check={text:t.value,changed:t.value!==d.check.t};save();next()};r.append(back(),b);w.append(t,r);return}
  scan(null,false);const left=D.filter(x=>!done(x)).length;
@@ -90,7 +95,8 @@ $('zoom').oninput=size;const ro=new ResizeObserver(()=>D.length&&size());ro.obse
 (async()=>{
  D=await(await fetch('data.json')).json();
  try{db=await Promise.race([window.claude?.use?.('db')??null,new Promise(r=>setTimeout(()=>r(null),60000))])}catch{}
- let ok=!db;if(db)for(let i=0;i<3&&!ok;i++)try{const s=await db.collection('answers').get();if(!s.metadata?.fromCache||!s.empty){s.docs.forEach(x=>A[x.id]={...blank(),...JSON.parse(JSON.stringify(x.data()))});ok=true}}catch{await new Promise(r=>setTimeout(r,1500))}
+ if(db){let id=null;try{id=await(await window.claude.use('user'))?.id()}catch{}if(id)home='checkers/'+id+'/answers';else db=null}
+ let ok=!db;if(db)for(let i=0;i<3&&!ok;i++)try{const s=await db.collection(home).limit(1000).get();if(!s.metadata?.fromCache||!s.empty){s.docs.forEach(x=>A[x.id]={...blank(),...JSON.parse(JSON.stringify(x.data()))});ok=true}}catch{await new Promise(r=>setTimeout(r,1500))}
  if(!ok){$('save').textContent='Could not load saved answers. Reload the page to try again.';return}
  if(!db)D.forEach(d=>{try{const v=localStorage.getItem('npc-'+d.id);if(v)A[d.id]=JSON.parse(v)}catch{}});
  ready=true;$('save').textContent=db?'Answers save as you go':'Not saved online. Answers are kept in this browser only.';

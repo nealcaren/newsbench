@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Draw random Chronicling America pages for NewsBench 2.0 and download their scans.
 
-    python3 gold2/draw.py --out <dir> --seed 20270101
+    python3 gold2/draw.py --out <dir> --seed 20270101 [--full]
 
 Each slot below draws one page, every page in the slot's years being equally likely: a year is picked
-in proportion to its page count, then a page number within the year (by month where the year holds
-more pages than one search may return). One page per title. Pages not in English are skipped and logged.
+in proportion to its page count, then a page number within the year (found by halving the year where it
+holds more pages than one search may return). One page per title, until a slot has found no new title in
+200 draws; repeats are then allowed and marked. --full draws the 300 pages of the full set instead of the
+pilot's 20; ids carry on from the pilot's, so copy the pilot's pages.jsonl, counts.json and scans in first. Pages not in English are skipped and logged.
 
 Writes <dir>/counts.json (pages per year), pages.jsonl (drawn), skipped.jsonl, scans/<id>.jpg, and
 views/<id>-<n>.jpg: the area around the first random points, with the point marked, for choosing the patch.
@@ -19,6 +21,9 @@ from pathlib import Path
 SLOTS = [(1770, 1799, 1), (1800, 1829, 1), (1830, 1849, 1), (1850, 1859, 1), (1860, 1869, 1), (1870, 1879, 1),
          (1880, 1889, 2), (1890, 1899, 2), (1900, 1909, 2), (1910, 1919, 2), (1920, 1930, 3),
          (1931, 1940, 1), (1941, 1950, 1), (1951, 1963, 1)]
+FULL = [(1770, 1799, 15), (1800, 1829, 15), (1830, 1849, 15), (1850, 1859, 15), (1860, 1869, 15), (1870, 1879, 15),
+        (1880, 1889, 33), (1890, 1899, 33), (1900, 1909, 33), (1910, 1919, 33), (1920, 1930, 33),
+        (1931, 1940, 15), (1941, 1950, 15), (1951, 1963, 15)]
 SITE, PER, LIMIT = "https://www.loc.gov/collections/chronicling-america/", 100, 100_000
 AGENT = {"User-Agent": "newsbench-sampler/1.0"}
 last, lock = [0.0], threading.Lock()
@@ -53,18 +58,19 @@ def months(y):
 
 def pick(rng, year, total, cache):
     """One page of the year, every page equally likely."""
-    k, span = rng.randrange(total), (f"{year}-01-01", f"{year}-12-31")
-    if total > LIMIT:
-        for span in months(year):
-            if span[0] not in cache:
-                cache[span[0]] = search(*span, rows=1)[0]
-            if k < cache[span[0]]:
-                break
-            k -= cache[span[0]]
+    k, span, left = rng.randrange(total), (f"{year}-01-01", f"{year}-12-31"), months(year)
+    while total > LIMIT:                                  # keep the half of the months that holds page k
+        if len(left) == 1:
+            raise SystemExit(f"{span}: over {LIMIT} pages in a month; split it by day")
+        half = left[:len(left) // 2]
+        name = f"{half[0][0]}/{half[-1][1]}"
+        if name not in cache:
+            cache[name] = search(half[0][0], half[-1][1], rows=1)[0]
+        if k < cache[name]:
+            left, total = half, cache[name]
         else:
-            return None                                   # month counts add to less than the year's: draw again
-        if cache[span[0]] > LIMIT:
-            raise SystemExit(f"{span[0]}: over {LIMIT} pages in a month; split it by day")
+            left, total, k = left[len(half):], total - cache[name], k - cache[name]
+        span = (left[0][0], left[-1][1])
     _, rows = search(*span, page=k // PER + 1)
     if any(not span[0] <= str(r.get("date"))[:10] <= span[1] for r in rows):
         raise SystemExit(f"{span}: the reply holds pages from other dates")
@@ -86,14 +92,16 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", required=True, type=Path)
     ap.add_argument("--seed", type=int, default=20270101)
+    ap.add_argument("--full", action="store_true")
     a = ap.parse_args()
     from PIL import Image, ImageDraw
     Image.MAX_IMAGE_PIXELS = None
+    slots = FULL if a.full else SLOTS
     for d in ("scans", "views"):
         (a.out / d).mkdir(parents=True, exist_ok=True)
     cf, pf = a.out / "counts.json", a.out / "pages.jsonl"
     counts = json.loads(cf.read_text()) if cf.exists() else {}
-    todo = [y for y in range(SLOTS[0][0], SLOTS[-1][1] + 1) if str(y) not in counts]
+    todo = [y for y in range(slots[0][0], slots[-1][1] + 1) if str(y) not in counts]
     with ThreadPoolExecutor(3) as ex:                     # replies are slow; the spacing in search() still holds
         for y, n in zip(todo, ex.map(lambda y: search(f"{y}-01-01", f"{y}-12-31", rows=1)[0], todo)):
             counts[str(y)] = n
@@ -102,16 +110,20 @@ def main():
 
     done = {r["id"]: r for r in map(json.loads, open(pf))} if pf.exists() else {}
     titles, cache = {r["lccn"] for r in done.values()}, {}
-    for lo, hi, n in SLOTS:
+    xf = a.out / "halves.json"                            # page counts of part-years, kept for a rerun
+    if xf.exists():
+        cache = json.loads(xf.read_text())
+    for lo, hi, n in slots:
         years = list(range(lo, hi + 1))
         for i in range(n):
             sid = f"p{lo}-{i + 1}"
             if sid in done:
                 continue
             rng = random.Random(f"{a.seed}-{sid}")
-            for attempt in range(200):
+            for attempt in range(300):
                 y = rng.choices(years, [counts[str(v)] for v in years])[0]
                 row = pick(rng, y, counts[str(y)], cache)
+                xf.write_text(json.dumps(cache))
                 why = None
                 if row is None:
                     why, row = "no such result", {}
@@ -121,7 +133,7 @@ def main():
                     url = full_size(row)
                     if lang and "english" not in lang:
                         why = "not English: " + ", ".join(lang)
-                    elif lccn in titles:
+                    elif lccn in titles and attempt < 200:
                         why = "title already drawn"
                     elif not url or not lccn:
                         why = "no image or title number in the record"
@@ -138,7 +150,7 @@ def main():
                 with open(a.out / "skipped.jsonl", "a") as fh:
                     fh.write(json.dumps({"id": sid, "year": y, "why": why, "url": row.get("url")}) + "\n")
             else:
-                raise SystemExit(f"{sid}: nothing usable in 200 draws")
+                raise SystemExit(f"{sid}: nothing usable in 300 draws")
             pts = [(int(rng.uniform(.03, .97) * im.width), int(rng.uniform(.03, .97) * im.height)) for _ in range(12)]
             for j, (x, yy) in enumerate(pts[:4]):
                 w, h = im.width // 6, im.height // 8
@@ -148,6 +160,7 @@ def main():
                 v.save(a.out / "views" / f"{sid}-{j + 1}.jpg", quality=88)
             rec = {"id": sid, "date": row.get("date"), "title": first(row.get("partof_title")) or row.get("title"),
                    "lccn": lccn, "language": lang, "url": row.get("url"), "image": url, "year": y,
+                   "repeat": lccn in titles,
                    "width": im.width, "height": im.height, "points": pts}
             with open(pf, "a") as fh:
                 fh.write(json.dumps(rec) + "\n")

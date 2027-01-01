@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Find the places where the readers differ and build the data for the checking page.
 
-    python3 gold2/compare.py --dir <dir> --page <page dir> [--seed 20270101]
+    python3 gold2/compare.py --dir <dir> --page <page dir> [--seed 20270101] [--full --pilot <pilot dir>]
 
 Reads <dir>/reads/{glm-ocr,qwen-plain,paddleocr-vl,doctr}.jsonl and <dir>/images/<id>.png.
 Writes <page dir>/data.json and img/<id>.jpg for the page, and <dir>/key.json, which says which reader gave
@@ -12,6 +12,10 @@ three main readers agree on the word, its capitals and punctuation come from the
 a spot where it found no print under three or more agreed words, or found three or more words nobody else has.
 Not spots: the same letters with other spacing at a hyphen or in spaced-out letters ("Hand- some", "J U S T"),
 and a block one reader only put in another place, such as a table read by column. Two readers decide both.
+
+--full, for the 300 patches: a spot-check passage in every second patch, about 10% of the agreed text, and one
+planted error in a third of those passages (key.json has the word that was changed), so that the share
+caught says how far to trust the check. The patches in --pilot go last, in the page's "pilot" set.
 """
 import argparse, json, random, re, unicodedata
 from collections import Counter
@@ -199,12 +203,31 @@ def place(out, check, read):
     return height(inside) if inside else None
 
 
+SWAPS = [("e", "c"), ("c", "e"), ("h", "b"), ("n", "u"), ("u", "n"), ("a", "o"), ("o", "a"), ("i", "l"), ("t", "l"), ("r", "t")]
+
+
+def plant(text, rng):
+    """(text with one letter of one word changed the way print is misread, the word, what it became)"""
+    words = text.split(" ")
+    can = [(i, j, b) for i, w in enumerate(words) if re.fullmatch(r"[A-Za-z]?[a-z]{4,}[.,;:]?", w)
+           for j in range(1, len(w)) for a, b in SWAPS if w[j] == a]
+    if not can:
+        return text, None, None
+    i = rng.choice(sorted({c[0] for c in can}))
+    _, j, b = rng.choice([c for c in can if c[0] == i])
+    old = words[i]; words[i] = old[:j] + b + old[j + 1:]
+    return " ".join(words), old, words[i]
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--dir", required=True, type=Path)
     ap.add_argument("--page", required=True, type=Path)
     ap.add_argument("--seed", type=int, default=20270101)
+    ap.add_argument("--full", action="store_true")
+    ap.add_argument("--pilot", type=Path)
     a = ap.parse_args()
+    pilot = {json.loads(l)["id"] for l in open(a.pilot / "pages.jsonl")} if a.pilot else set()
     from PIL import Image
     (a.page / "img").mkdir(parents=True, exist_ok=True)
     reads = {m: {r["id"]: r for r in map(json.loads, open(a.dir / "reads" / f"{m}.jsonl"))} for m in MAIN + [ALARM]}
@@ -237,8 +260,10 @@ def main():
             at += size
         # spot check: PASSAGE words in a row from a random start, disagreements shown as gaps
         line = [w for x in out for w in (x["t"].split(" ") if "t" in x else ["[…]"])]
-        check = None
-        if sum(w != "[…]" for w in line) >= 5:
+        check, planted = None, None
+        more = random.Random(f"{a.seed}-{sid}-full")            # its own draws, so the spots' order of options stays as it was
+        wanted = not a.full or sid in pilot or more.random() < .5
+        if wanted and sum(w != "[…]" for w in line) >= 5:
             need = min(PASSAGE, sum(w != "[…]" for w in line))
             starts = [i for i, w in enumerate(line) if w != "[…]" and sum(v != "[…]" for v in line[i:]) >= need]
             i = j = rng.choice(starts); got = 0
@@ -247,17 +272,23 @@ def main():
             check = {"t": " ".join(line[i:j]), "y": round((i + j) / 2 / len(line), 3), "n": got}
             n = sum(bool(key(w)) for w in line[:i])
             check["y"] = place(out, (n, n + sum(bool(key(w)) for w in line[i:j])), reads[ALARM].get(sid, {})) or check["y"]
+            if a.full and sid not in pilot and more.random() < 1 / 3:
+                check["t"], old, new = plant(check["t"], more)
+                planted = old and {"was": old, "shown": new}
         im = Image.open(a.dir / "images" / f"{sid}.png").convert("L")
         if im.width > 1400:
             im = im.resize((1400, round(im.height * 1400 / im.width)), Image.LANCZOS)
         im.save(a.page / "img" / f"{sid}.jpg", quality=85)
         data.append({"id": sid, "date": pages[sid]["date"], "title": pages[sid]["title"], "w": im.width, "h": im.height,
-                     "text": out, "check": check})
-        keys[sid] = {"spots": k, "looped": [m for m in cut if cut[m][1]], "words": {m: len(cut[m][0]) for m in cut}}
+                     "text": out, "check": check, **({"pilot": True} if sid in pilot else {})})
+        keys[sid] = {"spots": k, "planted": planted, "looped": [m for m in cut if cut[m][1]], "words": {m: len(cut[m][0]) for m in cut}}
         print(sid, keys[sid]["words"], "spots", len(k), dict(Counter(v["kind"] for v in k.values())), "looped", keys[sid]["looped"])
     random.Random(a.seed).shuffle(data)                     # not in date order, so tiredness doesn't land on one period
+    data.sort(key=lambda d: d.get("pilot", False))
     (a.page / "data.json").write_text(json.dumps(data, ensure_ascii=False, indent=0))
     (a.dir / "key.json").write_text(json.dumps(keys, ensure_ascii=False, indent=1))
+    print("passages", sum(bool(d["check"]) for d in data), "words", sum(d["check"]["n"] for d in data if d["check"]),
+          "planted", sum(bool(v["planted"]) for v in keys.values()))
     print("spots", sum(len(v["spots"]) for v in keys.values()))
 
 
