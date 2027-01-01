@@ -107,7 +107,7 @@ const draw=()=>{const d=cur(),S=qs(d),w=$('work'),a=ans();nav();w.replaceChildre
   const r=el('div','row'),b=el('button','go',P?'Back to the question':'Done marking');b.onclick=()=>{if(P){if(a.boxes.length)a.marking='used';save();step=from;draw()}else{a.marked=true;save();next()}};r.append(b);w.append(r);keys.Enter=b;return}
  if(step<=S.length){const s=S[step-1],i=d.text.indexOf(s),got=a.spots[s.q];scan(s.y,false,s.q);
   w.append(el('h2','',`Which matches the print? ${step} of ${S.length}`));
-  const side=(from,dir)=>{let o=[];for(let j=i+dir;j>=0&&j<d.text.length&&o.join(' ').split(' ').length<9;j+=dir){const x=d.text[j],c=a.spots[x.q]??(x.q in R?{text:x.o[R[x.q]]}:null),v=x.t??(c?c.unreadable?'[unreadable]':c.text:'[…]');dir<0?o.unshift(v):o.push(v)}const t=o.join(' ').split(' ').filter(Boolean);return(dir<0?t.slice(-9):t.slice(0,9)).join(' ')};
+  const side=(from,dir)=>{let o=[];for(let j=i+dir;j>=0&&j<d.text.length&&o.join(' ').split(' ').length<9;j+=dir){const x=d.text[j],c=a.spots[x.q]??(R[x.q]!=null?{text:x.o[R[x.q]]}:null),v=x.t??(c?c.unreadable?'[unreadable]':c.text:'[…]');dir<0?o.unshift(v):o.push(v)}const t=o.join(' ').split(' ').filter(Boolean);return(dir<0?t.slice(-9):t.slice(0,9)).join(' ')};
   const n=el('p','near');n.append(side(i,-1)+' ',el('b','',' ? '),' '+side(i,1));w.append(n);
   const put=v=>{a.spots[s.q]=v;if(P&&!a.marked)a.marking??='offered';save();next()};
   s.o.forEach((o,k)=>{const b=el('button','opt');b.append(el('kbd','',k+1),el('span','',o||'(nothing printed here)'));b.setAttribute('aria-pressed',got?.pick===k);b.onclick=()=>put({pick:k,text:o});w.append(b);keys[k+1]=b});
@@ -131,6 +131,7 @@ $('zoom').oninput=size;const ro=new ResizeObserver(()=>D.length&&size());ro.obse
  try{const r=await fetch('pages.json');if(r.ok){P=(await r.json()).sort((a,b)=>a.ids.length-b.ids.length);const by=Object.fromEntries(D.map(d=>[d.id,d]));D=P.flatMap(g=>[...g.ids.map((i,n)=>({...by[i],n:n+1,of:g.ids.length})),{...g,page:true}]);document.querySelector('h1').textContent='Newspaper page checker'}}catch{}
  try{const r=await fetch('marks.json');if(r.ok)M=await r.json()}catch{}
  try{const r=await fetch('settled.json');if(r.ok)R=await r.json()}catch{}
+ try{const r=await fetch('fractions.json');if(r.ok)Object.assign(R,await r.json())}catch{} // null: left unsettled
  try{db=await Promise.race([window.claude?.use?.('db')??null,new Promise(r=>setTimeout(()=>r(null),60000))])}catch{}
  if(db){let id=null;try{id=await(await window.claude.use('user'))?.id()}catch{}if(id)home='checkers/'+id+'/answers';else db=null}
  let ok=!db;if(db)for(let i=0;i<3&&!ok;i++)try{const s=await db.collection(home).limit(1000).get();if(!s.metadata?.fromCache||!s.empty){s.docs.forEach(x=>A[x.id]={...blank(),...JSON.parse(JSON.stringify(x.data()))});ok=true}}catch{await new Promise(r=>setTimeout(r,1500))}

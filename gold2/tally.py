@@ -5,7 +5,7 @@
 
 answers.jsonl has a line a patch: {"id": ..., "data": {"spots": ..., "check": ...}}, as the page saves them. The text a
 person chose or typed is right; places in settled.json are right as settled. A reader's errors in a place are the
-word edit distance from its reading. Places that can't be read are left out. Agreed words count as right for all
+word edit distance from its reading. Places that can't be read, and places with a fraction, are left out. Agreed words count as right for all
 three, so an error they share goes unseen. Prints "id words glm-ocr qwen-plain paddleocr-vl", then how many spot-check
 passages with a planted error had that word changed back, and how many without one were changed.
 """
@@ -34,6 +34,7 @@ def main():
     a = ap.parse_args()
     load = lambda p: json.loads(p.read_text()) if p.exists() else {}
     data, keys, settled = load(a.page / "data.json"), load(a.dir / "key.json"), load(a.page / "settled.json")
+    fractions = load(a.page / "fractions.json")   # never scored
     pages = (a.page / "pages.json").exists()
     got = {}
     for l in a.answers.read_text().splitlines():
@@ -43,7 +44,7 @@ def main():
     print("id", "words", *MAIN)
     for d in data:
         ans = got.get(d["id"])
-        asks = [x for x in d["text"] if "q" in x and x["q"] not in settled]
+        asks = [x for x in d["text"] if "q" in x and x["q"] not in settled and x["q"] not in fractions]
         if not ans and pages and not asks:
             ans = {"spots": {}}   # full pages: a box with nothing to settle is never opened
         if not ans or not (ans.get("marked") or pages):
@@ -52,6 +53,8 @@ def main():
         for x in d["text"]:
             if "t" in x:
                 n += len(words(x["t"])); continue
+            if x["q"] in fractions:
+                continue
             s = ans["spots"].get(x["q"]) or ({"text": x["o"][settled[x["q"]]]} if x["q"] in settled else None)
             if s is None:
                 break
