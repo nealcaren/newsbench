@@ -7,7 +7,8 @@ Run it after compare.py --boxes. Reads <dir>/boxes.json ({"<page id>": [[x0, y0,
 reading order), <dir>/page-doctr.jsonl (docTR on the whole page) and the page's data.json, where box n of a page has
 the id <page id>-b<nn>. Writes <page>/pages.json and a picture of each page:
   gaps     places where docTR sees print outside every box
-  repeats  runs of 8 or more words that stand in two boxes: printed twice, or read twice
+  repeats  runs of 8 or more words that stand in two boxes: printed twice, or read twice (not
+           the set phrases of legal notices, which stand in three or more)
 docTR is not one of the three readers and saw the whole page, so it can find what the boxes left out.
 """
 import argparse, json
@@ -34,8 +35,9 @@ def gaps(words, boxes):
 
 
 def repeats(texts):
-    """[(box a, box b, text)] for the longest run of words two boxes share, if it is RUN words or more"""
-    where, best = {}, {}
+    """[(box a, box b, text)] for the longest run of words two boxes share, if it is RUN words or more.
+    A pair with a run that three or more boxes hold is a printed formula, as in legal notices, and is left out."""
+    where, best, formula = {}, {}, set()
     for i, t in enumerate(texts):
         for j in range(len(t) - RUN + 1):
             where.setdefault(tuple(k for k, _ in t[j:j + RUN]), []).append((i, j))
@@ -44,12 +46,14 @@ def repeats(texts):
             for u, v in spots[x + 1:]:
                 if i == u:
                     continue
+                if len({b for b, _ in spots}) > 2:
+                    formula.add((i, u))
                 n = RUN
                 while j + n < len(texts[i]) and v + n < len(texts[u]) and texts[i][j + n][0] == texts[u][v + n][0]:
                     n += 1
                 if n > best.get((i, u), (0,))[0]:
                     best[i, u] = n, " ".join(w for _, w in texts[i][j:j + n])
-    return [(i, u, t) for (i, u), (_, t) in sorted(best.items())]
+    return [(i, u, t) for (i, u), (_, t) in sorted(best.items()) if (i, u) not in formula]
 
 
 def main():
