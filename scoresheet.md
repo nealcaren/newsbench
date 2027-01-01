@@ -2,14 +2,18 @@
 
 | model | harness | region | overall | cased | chrF | bowF1 | gap | miss | dup | novel | $/100pg | n |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
+| run-y8m-rules-glm | newspaper-ocr | YOLOv8m | 0.980 | 0.962 | 0.992 | 0.988 | 0.007 | 1.6% | 1.0% | 0.8% | 0.00 | 19 |
+| run-as-rules-glm | newspaper-ocr | AS-YOLO | 0.972 | 0.954 | 0.990 | 0.983 | 0.011 | 1.7% | 1.5% | 1.1% | 0.00 | 19 |
 | qwen-plain-samebox | page_boxes.py | Same boxes | 0.971 | 0.951 | 0.980 | 0.981 | 0.010 | 2.6% | 0.5% | 0.8% | 0.00 | 19 |
 | glm-ocr-samebox | page_boxes.py | Same boxes | 0.971 | 0.953 | 0.979 | 0.982 | 0.011 | 2.8% | 0.4% | 0.6% | 0.00 | 19 |
 | dots-mocr-samebox | page_boxes.py | Same boxes | 0.970 | 0.953 | 0.978 | 0.980 | 0.010 | 2.7% | 0.6% | 0.8% | 0.00 | 19 |
 | human-volunteer-v1 | human | none | 0.970 | 0.970 | 0.973 | 0.976 | 0.006 | 7.5% | 0.2% | 0.3% | 0.00 | 19 |
 | olmocr-samebox | page_boxes.py | Same boxes | 0.969 | 0.952 | 0.979 | 0.982 | 0.013 | 2.6% | 0.6% | 0.5% | 0.00 | 19 |
+| run-as-plain-glm | newspaper-ocr | AS-YOLO | 0.965 | 0.947 | 0.986 | 0.978 | 0.013 | 2.0% | 1.8% | 1.1% | 0.00 | 19 |
 | surya-page-samebox | page_boxes.py | Same boxes | 0.965 | 0.946 | 0.978 | 0.977 | 0.012 | 2.7% | 1.0% | 1.2% | 0.00 | 19 |
 | mineru-samebox | page_boxes.py | Same boxes | 0.964 | 0.929 | 0.977 | 0.969 | 0.005 | 2.7% | 1.7% | 2.0% | 0.00 | 19 |
 | lightonocr-samebox | page_boxes.py | Same boxes | 0.963 | 0.945 | 0.980 | 0.979 | 0.016 | 2.5% | 0.7% | 0.9% | 0.00 | 19 |
+| run-y8m-plain-glm | newspaper-ocr | YOLOv8m | 0.954 | 0.936 | 0.985 | 0.974 | 0.021 | 1.9% | 2.9% | 0.8% | 0.00 | 19 |
 | paddleocr-vl-samebox | page_boxes.py | Same boxes | 0.950 | 0.935 | 0.971 | 0.977 | 0.027 | 3.9% | 0.5% | 0.9% | 0.00 | 19 |
 | tesseract-samebox | page_boxes.py | Same boxes | 0.940 | 0.919 | 0.942 | 0.921 | -0.019 | 9.7% | 0.8% | 7.8% | 0.00 | 19 |
 | progmag-ppdoc-glm-repair | progmag-ocr | PaddleX | 0.937 | 0.920 | 0.960 | 0.969 | 0.032 | 4.6% | 0.5% | 0.7% | 0.00 | 19 |

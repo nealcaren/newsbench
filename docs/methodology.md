@@ -129,6 +129,7 @@ ocr-results/       one folder per system: <model-name>/<id>.txt
 run_newspaper_ocr.py   runner for the newspaper-ocr pipeline
 score.py           scorer (recognition + reading-order metrics)
 scoresheet.py      combined score sheet (quality + cost + speed), one row per folder
+layout_bench.py    text files from newspaper-ocr layout-model runs
 score_order.py     detailed order-sensitive vs order-free word breakdown
 ```
 
@@ -193,6 +194,20 @@ $NPO run_newspaper_ocr.py --name glm-ocr-mlx --recognizer glm-ocr       # GLM-OC
 
 The detector defaults to `auto` (DocLayout-YOLO when installed, else PaddleX, else
 AS-YOLO). Install the recommended detector with `newspaper-ocr[doclayout]`.
+
+### Layout models: American Stories and YOLOv8m
+
+The four `run-*-glm` rows compare two layout models through `newspaper-ocr run` (v0.15.0) with
+GLM-OCR: American Stories (`run-as-*`) and
+[newsprint-layout-yolov8m](https://huggingface.co/NealCaren/newsprint-layout-yolov8m)
+(`run-y8m-*`, with `--weak-boxes`). `rules` adds `--join-boxes --gaps-first --mask-owned
+--read-mastheads`. `layout_bench.py` turned the output into text files.
+
+GLM-OCR wrote messages such as "The image provided is too blurry" for some blank margins: six
+boxes in each American Stories run and two in each YOLOv8m run. They are left in the text and count
+against the scores. The runs used `--no-words`, which also skips newspaper-ocr's own message removal.
+Without those boxes `overall` is 0.981 (`run-as-rules-glm`) and 0.984 (`run-y8m-rules-glm`), a
+difference that could be chance (+0.002 a page, 95% interval -0.0003 to +0.005).
 
 ### GLM-OCR on Apple Silicon (MLX)
 
