@@ -20,6 +20,7 @@ main{flex:1;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);min
 #sheet{position:relative;margin:0 auto}#sheet img{display:block;width:100%}
 #sheet i{position:absolute;background:#d1002640;border:2px solid #d10026;cursor:pointer}
 #band{position:absolute;left:0;right:0;height:13%;border-block:3px solid #d10026;pointer-events:none}
+#sheet .mark{position:absolute;border:3px solid #d10026;border-radius:3px;pointer-events:none;box-sizing:border-box}#sheet .rough{border-style:dashed}
 #work{overflow:auto;padding:20px max(16px,2vw) 40px}
 h2{font-size:26px;line-height:1.1;margin:0 0 8px;font-weight:800}p{margin:0 0 14px;max-width:60ch}
 button{font:inherit;color:inherit;background:var(--bg);border:0;min-height:44px;padding:8px 16px;cursor:pointer;border-radius:2px}
@@ -38,7 +39,7 @@ label{display:block;font-weight:600;margin:14px 0 6px}small{color:var(--mid);fon
 <main><div id="scan" tabindex="0" aria-label="Scan"><div id="sheet"></div></div><div id="work"></div></main>
 <script>{
 const $=i=>document.getElementById(i),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
-let D=[],A={},db=null,home='',ready=false,p=0,step=0,clock=null,queue=Promise.resolve();
+let D=[],M={},A={},db=null,home='',ready=false,p=0,step=0,clock=null,queue=Promise.resolve();
 const blank=()=>({boxes:[],marked:false,spots:{},check:null,t:{}});
 const cur=()=>D[p],ans=()=>A[cur().id]??=blank(),qs=d=>d.text.filter(x=>x.q);
 // steps: 0 mark unreadable, 1..n spots, n+1 spot check, n+2 finished
@@ -57,11 +58,13 @@ const nav=()=>{const L=sets(),c=L.findIndex(x=>p>=x[0]&&p<x[1]),[from,to]=L[c];$
  $('set').onchange=e=>{beat();const x=L[e.target.value];p=x[0]+Math.max(0,D.slice(x[0],x[1]).findIndex(d=>!done(d)));step=resume(D[p]);draw()};
  $('nav').replaceChildren(...D.slice(from,to).map((d,i)=>{i+=from;const b=el('button',done(d)?'done':'',i+1);if(i===p)b.setAttribute('aria-current','true');b.title=done(d)?'Finished':'Not finished';b.onclick=()=>{beat();p=i;step=resume(d);draw()};return b}))};
 const size=()=>{const s=$('sheet'),w=$('scan').clientWidth;s.style.width=Math.min(w,cur().w)*$('zoom').value/100+'px'};
-const scan=(y,draggable)=>{const d=cur(),s=$('sheet');let im=s.querySelector('img');
+const scan=(y,draggable,q)=>{const d=cur(),m=M[d.id]?.[q],s=$('sheet');let im=s.querySelector('img');
  if(im?.dataset.id!==d.id){im=el('img');im.dataset.id=d.id;im.width=d.w;im.height=d.h;im.style.height='auto';im.draggable=false;im.alt='Scan of the newspaper patch';im.src='img/'+d.id+'.jpg'}
  s.replaceChildren(im);size();
  ans().boxes.forEach((b,i)=>{const r=el('i');r.style.cssText=`left:${b[0]*100}%;top:${b[1]*100}%;width:${(b[2]-b[0])*100}%;height:${(b[3]-b[1])*100}%`;r.title='Unreadable. Click to remove.';if(draggable)r.onclick=()=>{ans().boxes.splice(i,1);save();scan(y,true)};else r.style.cursor='default';s.append(r)});
- if(y!=null){const b=el('div');b.id='band';b.style.top=Math.max(0,Math.min(87,y*100-6.5))+'%';s.append(b);$('scan').scrollTop=y*s.offsetHeight-$('scan').clientHeight/2}
+ if(m){m.b.forEach(c=>{const b=el('div','mark'+(m.r?' rough':''));b.style.cssText=`left:${c[0]*100}%;top:${c[1]*100}%;width:${(c[2]-c[0])*100}%;height:${(c[3]-c[1])*100}%`;s.append(b)});
+  const v=$('scan'),c=m.b[0],e=m.b[m.b.length-1],h=s.offsetHeight,top=c[1]*h,mid=(c[1]+e[3])/2*h;v.scrollTop=Math.min(mid-v.clientHeight/2,top-20);v.scrollLeft=(c[0]+c[2])/2*s.offsetWidth-v.clientWidth/2}
+ else if(y!=null){const b=el('div');b.id='band';b.style.top=Math.max(0,Math.min(87,y*100-6.5))+'%';s.append(b);$('scan').scrollTop=y*s.offsetHeight-$('scan').clientHeight/2}
  s.style.cursor=draggable?'crosshair':'';s.style.touchAction=draggable?'none':'';
  s.onpointerdown=!draggable?null:e=>{if(e.target.tagName==='I')return;e.preventDefault();s.setPointerCapture(e.pointerId);const r=s.getBoundingClientRect(),at=e=>[Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)),Math.min(1,Math.max(0,(e.clientY-r.top)/r.height))],a=at(e),g=el('i');s.append(g);let b=null;
   s.onpointermove=e=>{const c=at(e);b=[Math.min(a[0],c[0]),Math.min(a[1],c[1]),Math.max(a[0],c[0]),Math.max(a[1],c[1])];g.style.cssText=`left:${b[0]*100}%;top:${b[1]*100}%;width:${(b[2]-b[0])*100}%;height:${(b[3]-b[1])*100}%`};
@@ -73,7 +76,7 @@ const draw=()=>{const d=cur(),S=qs(d),w=$('work'),a=ans();nav();w.replaceChildre
  clock={id:d.id,k:step===0?'mark':step<=S.length?S[step-1].q:step===last(d)&&d.check?'check':'end'};
  if(step===0){scan(null,true);w.append(el('h2','','Mark print that can’t be read'),el('p','','Drag a box over any print you can’t read, even if you could guess it. Click a box to remove it. Do this before you see any text.'));
   const r=el('div','row'),b=el('button','go','Done marking');b.onclick=()=>{a.marked=true;save();next()};r.append(b);w.append(r);keys.Enter=b;return}
- if(step<=S.length){const s=S[step-1],i=d.text.indexOf(s),got=a.spots[s.q];scan(s.y,false);
+ if(step<=S.length){const s=S[step-1],i=d.text.indexOf(s),got=a.spots[s.q];scan(s.y,false,s.q);
   w.append(el('h2','',`Which matches the print? ${step} of ${S.length}`));
   const side=(from,dir)=>{let o=[];for(let j=i+dir;j>=0&&j<d.text.length&&o.join(' ').split(' ').length<9;j+=dir){const x=d.text[j],c=a.spots[x.q],v=x.t??(c?c.unreadable?'[unreadable]':c.text:'[…]');dir<0?o.unshift(v):o.push(v)}const t=o.join(' ').split(' ').filter(Boolean);return(dir<0?t.slice(-9):t.slice(0,9)).join(' ')};
   const n=el('p','near');n.append(side(i,-1)+' ',el('b','',' ? '),' '+side(i,1));w.append(n);
@@ -83,8 +86,8 @@ const draw=()=>{const d=cur(),S=qs(d),w=$('work'),a=ans();nav();w.replaceChildre
   const l=el('label','','None of these: type what is printed');l.htmlFor='typed';const t=el('textarea');t.id='typed';t.rows=2;t.value=got&&got.pick==null?got.text:'';
   t.onfocus=()=>{if(!t.value&&s.o.length)t.value=s.o.reduce((x,y)=>y.length>x.length?y:x,'')};
   const r=el('div','row'),ok=el('button','go','Use typed text');ok.onclick=()=>{if(t.value.trim())put({typed:true,text:t.value.trim()})};r.append(back(),ok);
-  w.append(l,t,el('small','','Keep misprints and old spellings as printed, but write the old long s (ſ) as s. Write fractions like 42 3/4. If only some letters can be read, type one ? for each letter that can’t, as in Al?o. The red band on the scan is only roughly in the right place.'),r);return}
- if(step===last(d)&&d.check){scan(d.check.y,false);w.append(el('h2','','Spot check'),el('p','','Read this passage against the scan and fix anything that differs from the print, including misprints that were quietly corrected. Some passages hold an error we planted on purpose, to measure how many get caught. Skip the […] gaps.'));
+  w.append(l,t,el('small','','Keep misprints and old spellings as printed, but write the old long s (ſ) as s. Write fractions like 42 3/4. If only some letters can be read, type one ? for each letter that can’t, as in Al?o. A solid red box marks the word on the scan. A dashed box or a red band means the place is only approximate.'),r);return}
+ if(step===last(d)&&d.check){scan(d.check.y,false,'check');w.append(el('h2','','Spot check'),el('p','','Read this passage against the scan and fix anything that differs from the print, including misprints that were quietly corrected. Some passages hold an error we planted on purpose, to measure how many get caught. Skip the […] gaps. The red boxes on the scan show its lines.'));
   const t=el('textarea');t.id='passage';t.rows=8;t.value=a.check?.text??d.check.t;t.setAttribute('aria-label','Passage');
   const r=el('div','row'),b=el('button','go','Passage now matches the print');b.onclick=()=>{a.check={text:t.value,changed:t.value!==d.check.t};save();next()};r.append(back(),b);w.append(t,r);return}
  scan(null,false);const left=D.filter(x=>!done(x)).length;
@@ -95,6 +98,7 @@ $('zoom').oninput=size;const ro=new ResizeObserver(()=>D.length&&size());ro.obse
 (async()=>{
  const SKIP=['p1850-10','p1880-25','p1890-28']; // not in English, though the Library lists the paper as English
  D=(await(await fetch('data.json')).json()).filter(d=>!SKIP.includes(d.id));
+ try{const r=await fetch('marks.json');if(r.ok)M=await r.json()}catch{}
  try{db=await Promise.race([window.claude?.use?.('db')??null,new Promise(r=>setTimeout(()=>r(null),60000))])}catch{}
  if(db){let id=null;try{id=await(await window.claude.use('user'))?.id()}catch{}if(id)home='checkers/'+id+'/answers';else db=null}
  let ok=!db;if(db)for(let i=0;i<3&&!ok;i++)try{const s=await db.collection(home).limit(1000).get();if(!s.metadata?.fromCache||!s.empty){s.docs.forEach(x=>A[x.id]={...blank(),...JSON.parse(JSON.stringify(x.data()))});ok=true}}catch{await new Promise(r=>setTimeout(r,1500))}
