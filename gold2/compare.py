@@ -10,6 +10,8 @@ which option. The key stays out of the page, so the checker can't see it.
 Words are compared in lower case without punctuation, line-end hyphens joined, as score.py does. Where all
 three main readers agree on the word, its capitals and punctuation come from the majority. docTR only adds
 a spot where it found no print under three or more agreed words, or found three or more words nobody else has.
+Not spots: the same letters with other spacing at a hyphen or in spaced-out letters ("Hand- some", "J U S T"),
+and a block one reader only put in another place, such as a table read by column. Two readers decide both.
 """
 import argparse, json, random, re, unicodedata
 from collections import Counter
@@ -21,6 +23,13 @@ MAIN, ALARM, RUN, PASSAGE = ["glm-ocr", "qwen-plain", "paddleocr-vl"], "doctr", 
 NOTE = re.compile(r"<[^>]{1,80}>|^```\w*$|!\[.*?\]\(.*?\)", re.M)
 
 
+TIGHT = "\u2060"                                             # marks a dash with no space after it
+
+
+def join(words):
+    return " ".join(words).replace(TIGHT + " ", "").replace(TIGHT, "")
+
+
 def key(w):
     w = unicodedata.normalize("NFKC", w).lower().replace("æ", "ae").replace("œ", "oe").replace("ſ", "s")
     return re.sub(r"[^0-9a-z]+", "", unicodedata.normalize("NFD", w))
@@ -30,6 +39,7 @@ def tokens(read):
     """[(compared form, printed form)]. A reply that loops is cut where it starts repeating."""
     text = NOTE.sub(" ", read.get("text", ""))
     text = re.sub(r"(\w)[-\u00ad\u2010\u00ac]\s*\n\s*(\w)", r"\1\2", text)
+    text = re.sub(r"([\u2012-\u2015])(?=\S)", r"\1" + TIGHT + " ", text)          # words on both sides of a dash are two words
     out = []
     for w in text.split():
         if key(w):
@@ -69,7 +79,7 @@ def split(reads):
         at = [i] + [m[i] if i < len(base) else len(o) for m, o in zip(maps, others)]
         gaps = [r[p + 1:q] for r, p, q in zip(reads, prev, at)]
         if any(gaps):
-            segs.append(("spot", [[w for _, w in g] for g in gaps]))
+            segs.append(("spot", gaps))
         if i < len(base):
             forms = Counter(r[q][1] for r, q in zip(reads, at))
             top = max(forms.values())
@@ -79,14 +89,59 @@ def split(reads):
             else:
                 segs.append(("agreed", [word]))
         prev = at
-    return segs
+    return tidy(segs)
+
+
+def tidy(segs):
+    """Settle the spots where two readers agree and the third differs in spacing or place only."""
+    ks = lambda g: [k for k, _ in g]
+    spots = [s for kind, s in segs if kind == "spot"]
+
+    def pair(s):
+        """(what two readers agree on, the third reader's number)"""
+        for r in range(3):
+            a, b = (s[x] for x in range(3) if x != r)
+            if ks(a) == ks(b) != ks(s[r]):
+                return a, r
+        return None, None
+
+    moved = []
+    for s in spots:
+        two, r = pair(s)
+        if not two or s[r] or sum(map(len, ks(two))) < 4:
+            continue
+        for o in spots:                                         # the missing words, inside a longer block of the same reader
+            g, rest = o[r], max(len(o[x]) for x in range(3) if x != r)
+            at = next((i for i in range(len(g) - len(two) + 1) if ks(g)[i:i + len(two)] == ks(two)), None)
+            if o is not s and at is not None and len(g) - rest >= RUN or (o, r) in moved and at is not None:
+                o[r] = g[:at] + g[at + len(two):]
+                s[r] = two; moved.append((o, r))
+                break
+    out = []
+    for kind, s in segs:
+        if kind == "spot":
+            same = len({tuple(ks(g)) for g in s}) == 1
+            two, _ = pair(s)
+            loose = any("-" in w.strip("-") or w.endswith("-") or (len(k) == 1 and k.isalpha() and k not in "aio") for g in s for k, w in g)
+            if same or two and loose and len({"".join(ks(g)) for g in s}) == 1:
+                kind, s = "agreed", list(two or s[0])
+                if not s:
+                    continue
+        if kind == "agreed" and out and out[-1][0] == "agreed":
+            out[-1][1].extend(s)
+        else:
+            out.append((kind, s))
+    return [(kind, [[w for _, w in g] for g in s] if kind == "spot" else s) for kind, s in out]
 
 
 def alarms(segs, doc):
     """Split agreed text where docTR saw no print, and add print only docTR saw."""
     flat = [w for k, s in segs if k == "agreed" for w in s]
     m, out, n = match(flat, doc), [], 0
-    used = [j for j in m if j is not None]
+    used = {j for j in m if j is not None}
+    spare = {k for j, (k, _) in enumerate(doc) if j not in used}                # docTR's words without a place, and the
+    lost = {k for x, (k, _) in enumerate(flat) if m[x] is None}                 # readers' words docTR has no place for:
+    lost |= {key(w) for kind, s in segs if kind == "spot" for g in s for w in g}        # found in both, they only moved
     for kind, s in segs:
         if kind == "spot":
             out.append((kind, s)); continue
@@ -96,6 +151,7 @@ def alarms(segs, doc):
             lo = max((m[x] for x in range(run[0]) if m[x] is not None), default=-1) if run else 0
             hi = min((m[x] for x in range(run[-1] + 1, len(flat)) if m[x] is not None), default=len(doc)) if run else 0
             seen = sum(len(k) for k, _ in doc[lo + 1:hi]) if run else 0
+            seen = max(seen, sum(len(flat[x][0]) for x in run if flat[x][0] in spare))
             if len(run) >= RUN and seen < .3 * sum(len(flat[x][0]) for x in run):
                 out.append(("alarm", [flat[x][1] for x in run]))
             else:
@@ -113,11 +169,34 @@ def alarms(segs, doc):
             flush()
             add(flat[x])
             nxt = m[x + 1] if x + 1 < n + len(s) else None
-            if nxt is not None and nxt - m[x] - 1 >= RUN:          # neighbours agreed, docTR has words between
+            if nxt is not None and sum(k not in lost for k, _ in doc[m[x] + 1:nxt]) >= RUN:          # neighbours agreed, docTR has words between
                 out.append(("extra", [w for _, w in doc[m[x] + 1:nxt]]))
         flush()
         n += len(s)
     return out
+
+
+def place(out, check, read):
+    """Put the band at the height where docTR saw the neighbouring words, if it saved word boxes; large type
+    makes the count of words a poor guide. check is the spot check's (first, last) agreed word."""
+    boxes = [(key(w[0]), (w[2] + w[4]) / 2) for w in read.get("words", []) if key(w[0])]
+    if not boxes or not read.get("size"):
+        return None
+    flat, spots = [], []
+    for x in out:
+        if "t" in x:
+            flat += [(key(w), w) for w in x["t"].split() if key(w)]
+        else:
+            spots.append((x, len(flat)))
+    m = match(flat, boxes)
+    known = [i for i, j in enumerate(m) if j is not None]
+    height = lambda ids: round(sorted(boxes[m[i]][1] for i in ids)[len(ids) // 2] / read["size"][1], 3)
+    if len(known) < 3:
+        return None
+    for x, n in spots:
+        x["y"] = height(sorted(known, key=lambda i: abs(i - n + .5))[:3])
+    inside = [i for i in known if check and check[0] <= i < check[1]]
+    return height(inside) if inside else None
 
 
 def main():
@@ -142,14 +221,14 @@ def main():
         at = 0
         for kind, s in segs:
             if kind == "agreed":
-                out.append({"t": " ".join(w for _, w in s), "n": len(s)}); at += len(s); continue
+                out.append({"t": join(w for _, w in s), "n": len(s)}); at += len(s); continue
             opts = {}
             if kind == "spot":
                 for m, words in zip(MAIN, s):
-                    opts.setdefault(" ".join(key(w) for w in words), (" ".join(words), []))[1].append(m)
+                    opts.setdefault(" ".join(key(w) for w in words), (join(words), []))[1].append(m)
                 size = max(map(len, s))
             else:
-                opts = {"x": (" ".join(s), MAIN if kind == "alarm" else [ALARM]), "": ("", [ALARM] if kind == "alarm" else MAIN)}
+                opts = {"x": (join(s), MAIN if kind == "alarm" else [ALARM]), "": ("", [ALARM] if kind == "alarm" else MAIN)}
                 size = len(s) if kind == "alarm" else 0
             o = list(opts.values()); rng.shuffle(o)
             q = f"{sid}-s{len(k) + 1}"
@@ -166,6 +245,8 @@ def main():
             while got < need:
                 got += line[j] != "[…]"; j += 1
             check = {"t": " ".join(line[i:j]), "y": round((i + j) / 2 / len(line), 3), "n": got}
+            n = sum(bool(key(w)) for w in line[:i])
+            check["y"] = place(out, (n, n + sum(bool(key(w)) for w in line[i:j])), reads[ALARM].get(sid, {})) or check["y"]
         im = Image.open(a.dir / "images" / f"{sid}.png").convert("L")
         if im.width > 1400:
             im = im.resize((1400, round(im.height * 1400 / im.width)), Image.LANCZOS)
