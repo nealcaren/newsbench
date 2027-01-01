@@ -21,6 +21,7 @@ main{flex:1;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);min
 #sheet i{position:absolute;background:#d1002640;border:2px solid #d10026;cursor:pointer}
 #band{position:absolute;left:0;right:0;height:13%;border-block:3px solid #d10026;pointer-events:none}
 #sheet .mark{position:absolute;border:3px solid #d10026;border-radius:3px;pointer-events:none;box-sizing:border-box}#sheet .rough{border-style:dashed}
+#sheet .num{position:absolute;min-height:0;padding:0;background:transparent;border:2px solid #555;border-radius:0;cursor:pointer;overflow:visible}#sheet .num:disabled{cursor:default;pointer-events:none}#sheet .num b{position:absolute;left:0;top:0;background:#222;color:#fff;font:700 13px/1.25 Archivo,Arial,sans-serif;padding:0 4px}#sheet .lit{border:4px solid #d10026;background:#d1002618}#sheet .lit b{background:#d10026}
 #work{overflow:auto;padding:20px max(16px,2vw) 40px}
 h2{font-size:26px;line-height:1.1;margin:0 0 8px;font-weight:800}p{margin:0 0 14px;max-width:60ch}
 button{font:inherit;color:inherit;background:var(--bg);border:0;min-height:44px;padding:8px 16px;cursor:pointer;border-radius:2px}
@@ -39,12 +40,14 @@ label{display:block;font-weight:600;margin:14px 0 6px}small{color:var(--mid);fon
 <main><div id="scan" tabindex="0" aria-label="Scan"><div id="sheet"></div></div><div id="work"></div></main>
 <script>{
 const $=i=>document.getElementById(i),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
-let D=[],M={},R={},A={},db=null,home='',ready=false,p=0,step=0,clock=null,queue=Promise.resolve();
+let D=[],P=null,M={},R={},A={},db=null,home='',ready=false,p=0,step=0,clock=null,queue=Promise.resolve();
 const blank=()=>({boxes:[],marked:false,spots:{},check:null,t:{}});
-const cur=()=>D[p],ans=()=>A[cur().id]??=blank(),qs=d=>d.text.filter(x=>x.q&&(!(x.q in R)||A[d.id]?.spots[x.q])); // R: places settled by rule, not asked unless already answered
+const cur=()=>D[p],ans=()=>A[cur().id]??=blank(),qs=d=>(d.text||[]).filter(x=>x.q&&(!(x.q in R)||A[d.id]?.spots[x.q])); // R: places settled by rule, not asked unless already answered
 // steps: 0 mark unreadable, 1..n spots, n+1 spot check, n+2 finished
-const last=d=>qs(d).length+(d.check?1:0),done=d=>{const a=A[d.id];return !!a&&a.marked&&qs(d).every(s=>a.spots[s.q])&&(!d.check||!!a.check)};
-const resume=d=>{const a=A[d.id];if(!a?.marked)return 0;const i=qs(d).findIndex(s=>!a.spots[s.q]);return i>=0?i+1:d.check&&!a.check?last(d):last(d)+1};
+// a whole page (d.page): 0 reading order, 1 print in no box, 2.. text in two boxes, then finished
+const parts=d=>['order','gaps',...d.repeats.map((_,i)=>'repeat'+i)];
+const last=d=>d.page?parts(d).length-1:qs(d).length+(d.check?1:0),done=d=>{const a=A[d.id];return d.page?!!a&&parts(d).every(k=>a[k]):!!a&&a.marked&&qs(d).every(s=>a.spots[s.q])&&(!d.check||!!a.check)};
+const resume=d=>{const a=A[d.id];if(d.page){const i=parts(d).findIndex(k=>!a?.[k]);return i<0?parts(d).length:i}if(!a?.marked)return 0;const i=qs(d).findIndex(s=>!a.spots[s.q]);return i>=0?i+1:d.check&&!a.check?last(d):last(d)+1};
 // active time only: stops when the page is hidden or nothing happens for a minute
 let seen=Date.now();const beat=()=>{const n=Date.now();if(clock&&ready&&!document.hidden){const a=A[clock.id]??=blank();a.t[clock.k]=(a.t[clock.k]||0)+Math.min(n-seen,n-Math.max(seen,act)>60000?0:n-seen)}seen=n};
 let act=Date.now();for(const e of['pointermove','pointerdown','keydown','wheel'])addEventListener(e,()=>act=Date.now(),{passive:true});
@@ -53,15 +56,15 @@ const save=()=>{beat();const id=cur().id,v=JSON.parse(JSON.stringify(A[id]));v.a
  if(!db){$('save').textContent='Not saved online. Answers are kept in this browser only.';return}
  $('save').textContent='Saving…';queue=queue.then(()=>db.doc(home+'/'+id).set(v)).then(()=>$('save').textContent='Saved',()=>$('save').textContent='Could not save. Kept in this browser; your next answer tries again.')};
 const SET=20,pilotAt=()=>{const i=D.findIndex(d=>d.pilot);return i<0?D.length:i};
-const sets=()=>{const o=[],m=pilotAt();for(let i=0;i<m;i+=SET)o.push([i,Math.min(m,i+SET),`Set ${o.length+1}`]);if(m<D.length)o.push([m,D.length,'Pilot patches']);return o};
+const sets=()=>{if(P){let at=0;return P.map(g=>{const f=at;at+=g.ids.length+1;return[f,at,`${g.title.split(/[.(\[]/)[0].trim()}, ${g.date.slice(0,4)}`]})}const o=[],m=pilotAt();for(let i=0;i<m;i+=SET)o.push([i,Math.min(m,i+SET),`Set ${o.length+1}`]);if(m<D.length)o.push([m,D.length,'Pilot patches']);return o};
 const nav=()=>{const L=sets(),c=L.findIndex(x=>p>=x[0]&&p<x[1]),[from,to]=L[c];$('set').replaceChildren(...L.map((x,i)=>{const n=D.slice(x[0],x[1]).filter(done).length,o=el('option','',`${x[2]}: ${n} of ${x[1]-x[0]} done`);o.value=i;return o}));$('set').value=c;
  $('set').onchange=e=>{beat();const x=L[e.target.value];p=x[0]+Math.max(0,D.slice(x[0],x[1]).findIndex(d=>!done(d)));step=resume(D[p]);draw()};
- $('nav').replaceChildren(...D.slice(from,to).map((d,i)=>{i+=from;const b=el('button',done(d)?'done':'',i+1);if(i===p)b.setAttribute('aria-current','true');b.title=done(d)?'Finished':'Not finished';b.onclick=()=>{beat();p=i;step=resume(d);draw()};return b}))};
+ $('nav').replaceChildren(...D.slice(from,to).map((d,i)=>{i+=from;const b=el('button',done(d)?'done':'',P?(d.page?'Whole page':d.n):i+1);if(d.page)b.style.padding='0 10px';if(i===p)b.setAttribute('aria-current','true');b.title=done(d)?'Finished':'Not finished';b.onclick=()=>{beat();p=i;step=resume(d);draw()};return b}));const n=$('nav').parentNode,c0=$('nav').querySelector('[aria-current]');if(P&&c0)n.scrollLeft=c0.offsetLeft-n.clientWidth/2};
 const size=()=>{const s=$('sheet'),w=$('scan').clientWidth;s.style.width=Math.min(w,cur().w)*$('zoom').value/100+'px'};
 const scan=(y,draggable,q)=>{const d=cur(),m=M[d.id]?.[q],s=$('sheet');let im=s.querySelector('img');
  if(im?.dataset.id!==d.id){im=el('img');im.dataset.id=d.id;im.width=d.w;im.height=d.h;im.style.height='auto';im.draggable=false;im.alt='Scan of the newspaper patch';im.src='img/'+d.id+'.jpg'}
  s.replaceChildren(im);size();
- ans().boxes.forEach((b,i)=>{const r=el('i');r.style.cssText=`left:${b[0]*100}%;top:${b[1]*100}%;width:${(b[2]-b[0])*100}%;height:${(b[3]-b[1])*100}%`;r.title='Unreadable. Click to remove.';if(draggable)r.onclick=()=>{ans().boxes.splice(i,1);save();scan(y,true)};else r.style.cursor='default';s.append(r)});
+ ans().boxes.forEach((b,i)=>{const r=el('i');r.style.cssText=`left:${b[0]*100}%;top:${b[1]*100}%;width:${(b[2]-b[0])*100}%;height:${(b[3]-b[1])*100}%`;r.title=d.page?'Click to remove.':'Unreadable. Click to remove.';if(draggable)r.onclick=()=>{ans().boxes.splice(i,1);save();scan(y,true)};else r.style.cursor='default';s.append(r)});
  if(m){m.b.forEach(c=>{const b=el('div','mark'+(m.r?' rough':''));b.style.cssText=`left:${c[0]*100}%;top:${c[1]*100}%;width:${(c[2]-c[0])*100}%;height:${(c[3]-c[1])*100}%`;s.append(b)});
   const v=$('scan'),c=m.b[0],e=m.b[m.b.length-1],h=s.offsetHeight,top=c[1]*h,mid=(c[1]+e[3])/2*h;v.scrollTop=Math.min(mid-v.clientHeight/2,top-20);v.scrollLeft=(c[0]+c[2])/2*s.offsetWidth-v.clientWidth/2}
  else if(y!=null){const b=el('div');b.id='band';b.style.top=Math.max(0,Math.min(87,y*100-6.5))+'%';s.append(b);$('scan').scrollTop=y*s.offsetHeight-$('scan').clientHeight/2}
@@ -69,10 +72,32 @@ const scan=(y,draggable,q)=>{const d=cur(),m=M[d.id]?.[q],s=$('sheet');let im=s.
  s.onpointerdown=!draggable?null:e=>{if(e.target.tagName==='I')return;e.preventDefault();s.setPointerCapture(e.pointerId);const r=s.getBoundingClientRect(),at=e=>[Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)),Math.min(1,Math.max(0,(e.clientY-r.top)/r.height))],a=at(e),g=el('i');s.append(g);let b=null;
   s.onpointermove=e=>{const c=at(e);b=[Math.min(a[0],c[0]),Math.min(a[1],c[1]),Math.max(a[0],c[0]),Math.max(a[1],c[1])];g.style.cssText=`left:${b[0]*100}%;top:${b[1]*100}%;width:${(b[2]-b[0])*100}%;height:${(b[3]-b[1])*100}%`};
   s.onpointerup=s.onpointercancel=()=>{s.onpointermove=s.onpointerup=s.onpointercancel=null;g.remove();if(b&&b[2]-b[0]>.01&&b[3]-b[1]>.004){ans().boxes.push(b.map(x=>+x.toFixed(4)));save();scan(y,true)}}}};
-const next=()=>{beat();step++;draw()};
+const go=()=>{beat();p=D.findIndex((x,i)=>!done(x)&&i>p);if(p<0)p=D.findIndex(x=>!done(x));if(p<0){p=D.length-1;step=last(cur())+1}else step=resume(cur());draw()};
+// on full pages the next box follows by itself
+const next=()=>{beat();step++;if(P&&!cur().page&&step>last(cur())&&done(cur())&&D.some(x=>!done(x)))go();else draw()};
+const order=()=>ans().moved??cur().ids.map((_,i)=>i);
+const numbered=(pick,lit)=>{const d=cur(),s=$('sheet'),o=order();o.forEach((b,i)=>{const c=d.boxes[b],e=el('button','num'+(lit?.includes(b)?' lit':''));e.style.cssText=`left:${c[0]*100}%;top:${c[1]*100}%;width:${(c[2]-c[0])*100}%;height:${(c[3]-c[1])*100}%`;e.append(el('b','',i+1));e.setAttribute('aria-label','Box '+(i+1));if(pick)e.onclick=()=>pick(b,i);else{e.disabled=true}s.append(e)})};
+const wholePage=()=>{const d=cur(),w=$('work'),a=ans(),k=parts(d)[step],top=$('scan').scrollTop,left=$('scan').scrollLeft,same=wholePage.at===d.id+k;wholePage.at=d.id+k;
+ const keep=()=>{if(same){$('scan').scrollTop=top;$('scan').scrollLeft=left}};
+ if(k==='order'){scan(null,false);let sel=null;const r=el('div','row'),f=el('div','row'),n=el('input');n.id='to';n.type='number';n.min=1;n.max=d.ids.length;n.style.cssText='width:90px;font:inherit;padding:8px;color:inherit;background:var(--bg);border:1px solid var(--ink)';
+  const l=el('label','','Move the chosen box to number');l.htmlFor='to';const mv=el('button','plain','Move');mv.disabled=true;
+  const move=()=>{const t=Math.round(+n.value)-1;if(sel==null||!(t>=0&&t<d.ids.length))return;const o=[...order()];o.splice(o.indexOf(sel),1);o.splice(t,0,sel);a.moved=o;save();draw()};mv.onclick=move;n.onkeydown=e=>{if(e.key==='Enter')move()};
+  numbered((b,i)=>{sel=b;$('sheet').querySelectorAll('.num').forEach((e,j)=>e.classList.toggle('lit',j===i));n.value=i+1;mv.disabled=false;n.focus({preventScroll:true});n.select()});
+  const ok=el('button','go','The order is right');ok.onclick=()=>{a.order=true;save();next()};r.append(ok);f.append(n,mv);
+  w.append(el('h2','','Is this the reading order?'),el('p','','Follow the numbers across the page. Each article should be read to its end before the next one starts, down one column and then the next, with a headline before its text. Zoom in with the slider.'),el('p','','If a number is wrong, click its box and type the number it should have. The others shift by themselves.'),l,f,r);if(a.moved)w.append(el('small','',"You have changed the order. It is saved."));keep();return}
+ if(k==='gaps'){if(!a.seeded){a.boxes=d.gaps.map(b=>[...b]);a.seeded=true}scan(null,true);numbered();
+  const r=el('div','row'),ok=el('button','go','Every bit of print is covered');ok.onclick=()=>{a.gaps=true;save();next()};r.append(back(),ok);
+  w.append(el('h2','','Is any print left out?'),el('p','','The grey numbered boxes have been read. Look for print that is in none of them, and drag a red box over it.'),el('p','',d.gaps.length?'The red boxes already there are places where the computer thinks it saw print. Click a red box to remove it if there is no print in it, or if that print is already in a grey box.':'The computer found no print outside the boxes.'),el('p','','Leave out pictures, rules and dirt.'),r);keep();return}
+ if(step<=last(d)){const t=d.repeats[step-2];scan(null,false);numbered(null,[t.a,t.b]);const o=order(),x=d.boxes[t.a];if(!same)$('scan').scrollTop=x[1]*$('sheet').offsetHeight-40;
+  w.append(el('h2','','Is this printed twice?'),el('p','',`Boxes ${o.indexOf(t.a)+1} and ${o.indexOf(t.b)+1}, outlined in red, both hold this text:`),el('p','near',t.t));
+  [['twice','Yes, it is printed in both places'],['once','No, it is printed once and was read twice']].forEach(([v,c],i)=>{const b=el('button','opt');b.append(el('kbd','',i+1),el('span','',c));b.setAttribute('aria-pressed',a[k]===v);b.onclick=()=>{a[k]=v;save();next()};w.append(b);keys[i+1]=b});
+  const r=el('div','row');r.append(back());w.append(r);return}
+ scan(null,false);const open=D.filter(x=>!done(x)).length;w.append(el('h2','',open?'Page finished':'All pages finished'),el('p','',open?'You can stop here and come back later.':'Thank you. Every page is checked, and the answers are saved.'));
+ const r=el('div','row');r.append(back());if(open){const b=el('button','go','Next');b.onclick=go;r.append(b);keys.Enter=b}w.append(r)};
 const back=()=>{const b=el('button','plain','Back');b.onclick=()=>{beat();step--;draw()};return b};
 const draw=()=>{const d=cur(),S=qs(d),w=$('work'),a=ans();nav();w.replaceChildren();w.scrollTop=0;keys={};
- $('where').textContent=`Patch ${p+1} of ${D.length}`+(step>0?`, ${String(d.date).slice(0,4)}`:'');
+ $('zoom').max=P?600:250;if(d.page){$('where').textContent=`Whole page, ${d.title}, ${d.date}`;clock={id:d.id,k:parts(d)[step]??'end'};wholePage();return}
+ if(P)$('where').textContent=`Box ${d.n} of ${d.of}`;else $('where').textContent=`Patch ${p+1} of ${D.length}`+(step>0?`, ${String(d.date).slice(0,4)}`:'');
  clock={id:d.id,k:step===0?'mark':step<=S.length?S[step-1].q:step===last(d)&&d.check?'check':'end'};
  if(step===0){scan(null,true);w.append(el('h2','','Mark print that can’t be read'),el('p','','Drag a box over any print you can’t read, even if you could guess it. Click a box to remove it. Do this before you see any text.'));
   const r=el('div','row'),b=el('button','go','Done marking');b.onclick=()=>{a.marked=true;save();next()};r.append(b);w.append(r);keys.Enter=b;return}
@@ -91,13 +116,14 @@ const draw=()=>{const d=cur(),S=qs(d),w=$('work'),a=ans();nav();w.replaceChildre
   const t=el('textarea');t.id='passage';t.rows=8;t.value=a.check?.text??d.check.t;t.setAttribute('aria-label','Passage');
   const r=el('div','row'),b=el('button','go','Passage now matches the print');b.onclick=()=>{a.check={text:t.value,changed:t.value!==d.check.t};save();next()};r.append(back(),b);w.append(t,r);return}
  scan(null,false);const left=D.filter(x=>!done(x)).length;
- w.append(el('h2','',left?'Patch finished':'All patches finished'),el('p','',left?`${left} left. You can stop here and come back later.`:'Thank you. Every patch is checked, and the answers are saved.'));
+ w.append(el('h2','',left?(P?'Box finished':'Patch finished'):P?'All pages finished':'All patches finished'),el('p','',left?`${left} left. You can stop here and come back later.`:'Thank you. Everything is checked, and the answers are saved.'));
  const r=el('div','row');r.append(back());if(left){const b=el('button','go','Next patch');b.onclick=()=>{beat();p=D.findIndex((x,i)=>!done(x)&&i>p);if(p<0)p=D.findIndex(x=>!done(x));step=resume(cur());draw()};r.append(b);keys.Enter=b}w.append(r)};
 let keys={};addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey||/TEXTAREA|INPUT/.test(e.target.tagName)||e.repeat)return;if(e.key==='Enter'&&e.target.tagName==='BUTTON')return;const b=keys[e.key]||keys[e.key.toLowerCase()];if(b){e.preventDefault();b.click()}});
 $('zoom').oninput=size;const ro=new ResizeObserver(()=>D.length&&size());ro.observe($('scan'));
 (async()=>{
  const SKIP=['p1850-10','p1880-25','p1890-28']; // not in English, though the Library lists the paper as English
  D=(await(await fetch('data.json')).json()).filter(d=>!SKIP.includes(d.id));
+ try{const r=await fetch('pages.json');if(r.ok){P=await r.json();const by=Object.fromEntries(D.map(d=>[d.id,d]));D=P.flatMap(g=>[...g.ids.map((i,n)=>({...by[i],n:n+1,of:g.ids.length})),{...g,page:true}]);document.querySelector('h1').textContent='Newspaper page checker'}}catch{}
  try{const r=await fetch('marks.json');if(r.ok)M=await r.json()}catch{}
  try{const r=await fetch('settled.json');if(r.ok)R=await r.json()}catch{}
  try{db=await Promise.race([window.claude?.use?.('db')??null,new Promise(r=>setTimeout(()=>r(null),60000))])}catch{}

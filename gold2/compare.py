@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Find the places where the readers differ and build the data for the checking page.
 
-    python3 gold2/compare.py --dir <dir> --page <page dir> [--seed 20270101] [--full --pilot <pilot dir>] [--keep]
+    python3 gold2/compare.py --dir <dir> --page <page dir> [--seed 20270101] [--full --pilot <pilot dir>] [--keep] [--boxes]
 
 Reads <dir>/reads/{glm-ocr,qwen-plain,paddleocr-vl,doctr}.jsonl and <dir>/images/<id>.png.
 Writes <page dir>/data.json and img/<id>.jpg for the page, and <dir>/key.json, which says which reader gave
@@ -20,6 +20,8 @@ caught says how far to trust the check. The patches in --pilot go last, in the p
 
 --keep adds a later batch: patches already in the page's data.json stay exactly as they are and keep their
 place, so saved answers still fit, and the new ones follow. A patch without all four readings is left out.
+
+--boxes, for full pages cut into boxes: no spot checks, and the boxes stay in the order of pages.jsonl.
 """
 import argparse, json, random, re, unicodedata
 from collections import Counter
@@ -232,6 +234,7 @@ def main():
     ap.add_argument("--full", action="store_true")
     ap.add_argument("--pilot", type=Path)
     ap.add_argument("--keep", action="store_true")
+    ap.add_argument("--boxes", action="store_true")
     a = ap.parse_args()
     pilot = {json.loads(l)["id"] for l in open(a.pilot / "pages.jsonl")} if a.pilot else set()
     from PIL import Image
@@ -276,7 +279,7 @@ def main():
         line = [w for x in out for w in (x["t"].split(" ") if "t" in x else ["[…]"])]
         check, planted = None, None
         more = random.Random(f"{a.seed}-{sid}-full")            # its own draws, so the spots' order of options stays as it was
-        wanted = not a.full or sid in pilot or more.random() < .5
+        wanted = not a.boxes and (not a.full or sid in pilot or more.random() < .5)
         if wanted and sum(w != "[…]" for w in line) >= 5:
             need = min(PASSAGE, sum(w != "[…]" for w in line))
             starts = [i for i, w in enumerate(line) if w != "[…]" and sum(v != "[…]" for v in line[i:]) >= need]
@@ -297,7 +300,8 @@ def main():
                      "text": out, "check": check, **({"pilot": True} if sid in pilot else {})})
         keys[sid] = {"spots": k, "planted": planted, "looped": [m for m in cut if cut[m][1]], "words": {m: len(cut[m][0]) for m in cut}}
         print(sid, keys[sid]["words"], "spots", len(k), dict(Counter(v["kind"] for v in k.values())), "looped", keys[sid]["looped"])
-    random.Random(a.seed).shuffle(data)                     # not in date order, so tiredness doesn't land on one period
+    if not a.boxes:
+        random.Random(a.seed).shuffle(data)                     # not in date order, so tiredness doesn't land on one period
     data = old + data
     data.sort(key=lambda d: d.get("pilot", False))
     (a.page / "data.json").write_text(json.dumps(data, ensure_ascii=False, indent=0))
