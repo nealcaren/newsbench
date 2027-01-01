@@ -1,0 +1,150 @@
+#!/usr/bin/env python3
+"""Draw random Chronicling America pages for NewsBench 2.0 and download their scans.
+
+    python3 gold2/draw.py --out <dir> --seed 20270101
+
+Each slot below draws one page, every page in the slot's years being equally likely: a year is picked
+in proportion to its page count, then a page number within the year (by month where the year holds
+more pages than one search may return). One page per title. Pages not in English are skipped and logged.
+
+Writes <dir>/counts.json (pages per year), pages.jsonl (drawn), skipped.jsonl, scans/<id>.jpg, and
+views/<id>-<n>.jpg: the area around the first random points, with the point marked, for choosing the patch.
+Stdlib plus Pillow. Safe to rerun: finished work is kept. Stays under the Library's 20 searches a minute.
+"""
+import argparse, json, random, time, urllib.parse, urllib.request
+from calendar import monthrange
+from pathlib import Path
+
+SLOTS = [(1770, 1799, 1), (1800, 1829, 1), (1830, 1849, 1), (1850, 1859, 1), (1860, 1869, 1), (1870, 1879, 1),
+         (1880, 1889, 2), (1890, 1899, 2), (1900, 1909, 2), (1910, 1919, 2), (1920, 1930, 3),
+         (1931, 1940, 1), (1941, 1950, 1), (1951, 1963, 1)]
+SITE, PER, LIMIT = "https://www.loc.gov/collections/chronicling-america/", 100, 100_000
+AGENT = {"User-Agent": "newsbench-sampler/1.0"}
+last = [0.0]
+
+
+def search(start, end, page=1):
+    q = urllib.parse.urlencode({"dl": "page", "start_date": start, "end_date": end, "c": PER, "sp": page, "fo": "json"})
+    for attempt in range(4):
+        time.sleep(max(0, last[0] + 3.5 - time.time())); last[0] = time.time()
+        try:
+            r = json.load(urllib.request.urlopen(urllib.request.Request(f"{SITE}?{q}", headers=AGENT), timeout=90))
+            return int(r["pagination"]["of"]), r["results"]
+        except urllib.error.HTTPError as e:
+            if e.code == 429:
+                raise SystemExit("429 from loc.gov: blocked for an hour. Rerun after that; finished work is kept.")
+            if attempt == 3:
+                raise
+        except (OSError, ValueError, KeyError):
+            if attempt == 3:
+                raise
+        time.sleep(15 * (attempt + 1))
+
+
+def months(y):
+    return [(f"{y}-{m:02d}-01", f"{y}-{m:02d}-{monthrange(y, m)[1]}") for m in range(1, 13)]
+
+
+def pick(rng, year, total, cache):
+    """One page of the year, every page equally likely."""
+    k, span = rng.randrange(total), (f"{year}-01-01", f"{year}-12-31")
+    if total > LIMIT:
+        for span in months(year):
+            if span[0] not in cache:
+                cache[span[0]] = search(*span)[0]
+            if k < cache[span[0]]:
+                break
+            k -= cache[span[0]]
+        else:
+            return None                                   # month counts add to less than the year's: draw again
+        if cache[span[0]] > LIMIT:
+            raise SystemExit(f"{span[0]}: over {LIMIT} pages in a month; split it by day")
+    _, rows = search(*span, page=k // PER + 1)
+    return rows[k % PER] if k % PER < len(rows) else None
+
+
+def first(v):
+    return (v[0] if v else "") if isinstance(v, list) else v or ""
+
+
+def full_size(row):
+    """The largest version of the page's image."""
+    for u in row.get("image_url") or []:
+        if "/image-services/iiif/" in u:
+            return u.split("#")[0].split("/full/")[0] + "/full/pct:100/0/default.jpg"
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--out", required=True, type=Path)
+    ap.add_argument("--seed", type=int, default=20270101)
+    a = ap.parse_args()
+    from PIL import Image, ImageDraw
+    Image.MAX_IMAGE_PIXELS = None
+    for d in ("scans", "views"):
+        (a.out / d).mkdir(parents=True, exist_ok=True)
+    cf, pf = a.out / "counts.json", a.out / "pages.jsonl"
+    counts = json.loads(cf.read_text()) if cf.exists() else {}
+    for y in range(SLOTS[0][0], SLOTS[-1][1] + 1):
+        if str(y) not in counts:
+            counts[str(y)] = search(f"{y}-01-01", f"{y}-12-31")[0]
+            cf.write_text(json.dumps(counts))
+    print("pages", sum(counts.values()), flush=True)
+
+    done = {r["id"]: r for r in map(json.loads, open(pf))} if pf.exists() else {}
+    titles, cache = {r["lccn"] for r in done.values()}, {}
+    for lo, hi, n in SLOTS:
+        years = list(range(lo, hi + 1))
+        for i in range(n):
+            sid = f"p{lo}-{i + 1}"
+            if sid in done:
+                continue
+            rng = random.Random(f"{a.seed}-{sid}")
+            for attempt in range(200):
+                y = rng.choices(years, [counts[str(v)] for v in years])[0]
+                row = pick(rng, y, counts[str(y)], cache)
+                why = None
+                if row is None:
+                    why, row = "no such result", {}
+                else:
+                    lang = [str(l).lower() for l in (row.get("language") or [])]
+                    lccn = first(row.get("number_lccn"))
+                    url = full_size(row)
+                    if lang and "english" not in lang:
+                        why = "not English: " + ", ".join(lang)
+                    elif lccn in titles:
+                        why = "title already drawn"
+                    elif not url or not lccn:
+                        why = "no image or title number in the record"
+                    else:
+                        try:
+                            req = urllib.request.Request(url, headers=AGENT)
+                            data = urllib.request.urlopen(req, timeout=180).read()
+                            (a.out / "scans" / f"{sid}.jpg").write_bytes(data)
+                            im = Image.open(a.out / "scans" / f"{sid}.jpg").convert("RGB")
+                        except (OSError, ValueError) as e:
+                            why = f"image failed: {e}"
+                if why is None:
+                    break
+                with open(a.out / "skipped.jsonl", "a") as fh:
+                    fh.write(json.dumps({"id": sid, "year": y, "why": why, "url": row.get("url")}) + "\n")
+            else:
+                raise SystemExit(f"{sid}: nothing usable in 200 draws")
+            pts = [(int(rng.uniform(.03, .97) * im.width), int(rng.uniform(.03, .97) * im.height)) for _ in range(12)]
+            for j, (x, yy) in enumerate(pts[:4]):
+                w, h = im.width // 6, im.height // 8
+                box = (max(0, x - w), max(0, yy - h), min(im.width, x + w), min(im.height, yy + h))
+                v = im.crop(box); p = (x - box[0], yy - box[1]); r = max(8, im.width // 300)
+                ImageDraw.Draw(v).ellipse((p[0] - r, p[1] - r, p[0] + r, p[1] + r), outline=(255, 0, 0), width=max(3, r // 3))
+                v.save(a.out / "views" / f"{sid}-{j + 1}.jpg", quality=88)
+            rec = {"id": sid, "date": row.get("date"), "title": first(row.get("partof_title")) or row.get("title"),
+                   "lccn": lccn, "language": lang, "url": row.get("url"), "image": url, "year": y,
+                   "width": im.width, "height": im.height, "points": pts}
+            with open(pf, "a") as fh:
+                fh.write(json.dumps(rec) + "\n")
+            titles.add(lccn)
+            print(sid, rec["date"], rec["title"], im.size, flush=True)
+
+
+if __name__ == "__main__":
+    main()
