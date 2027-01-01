@@ -34,6 +34,8 @@ def harness_of(name: str) -> str:
         return "human"                # original volunteer transcription (pre-correction gold)
     if name.startswith("progmag"):
         return "progmag-ocr"          # external progressive-magazines-ocr
+    if name.endswith("-samebox"):
+        return "page_boxes.py"        # damage/: one shared set of boxes for every model
     if name.startswith("ensemble"):
         return "MinerU+npo"           # MinerU base + newspaper-ocr hole patching
     return "newspaper-ocr"
@@ -49,6 +51,8 @@ def region_of(name: str) -> str:
         return "none"
     if name.startswith("ensemble"):
         return "Ensemble"             # MinerU layout ∪ DocLayout holes
+    if name.endswith("-samebox"):
+        return "Same boxes"           # PP-DocLayout, cut and ordered once for all models
     if name.endswith("-wholepage") or "wholepage" in name:
         return "none"
     if "doclayout" in name:
