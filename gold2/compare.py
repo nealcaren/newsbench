@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Find the places where the readers differ and build the data for the checking page.
 
-    python3 gold2/compare.py --dir <dir> --page <page dir> [--seed 20270101] [--full --pilot <pilot dir>]
+    python3 gold2/compare.py --dir <dir> --page <page dir> [--seed 20270101] [--full --pilot <pilot dir>] [--keep]
 
 Reads <dir>/reads/{glm-ocr,qwen-plain,paddleocr-vl,doctr}.jsonl and <dir>/images/<id>.png.
 Writes <page dir>/data.json and img/<id>.jpg for the page, and <dir>/key.json, which says which reader gave
@@ -16,6 +16,9 @@ and a block one reader only put in another place, such as a table read by column
 --full, for the 300 patches: a spot-check passage in every second patch, about 10% of the agreed text, and one
 planted error in a third of those passages (key.json has the word that was changed), so that the share
 caught says how far to trust the check. The patches in --pilot go last, in the page's "pilot" set.
+
+--keep adds a later batch: patches already in the page's data.json stay exactly as they are and keep their
+place, so saved answers still fit, and the new ones follow. A patch without all four readings is left out.
 """
 import argparse, json, random, re, unicodedata
 from collections import Counter
@@ -226,16 +229,25 @@ def main():
     ap.add_argument("--seed", type=int, default=20270101)
     ap.add_argument("--full", action="store_true")
     ap.add_argument("--pilot", type=Path)
+    ap.add_argument("--keep", action="store_true")
     a = ap.parse_args()
     pilot = {json.loads(l)["id"] for l in open(a.pilot / "pages.jsonl")} if a.pilot else set()
     from PIL import Image
     (a.page / "img").mkdir(parents=True, exist_ok=True)
     reads = {m: {r["id"]: r for r in map(json.loads, open(a.dir / "reads" / f"{m}.jsonl"))} for m in MAIN + [ALARM]}
     pages = {r["id"]: r for r in map(json.loads, open(a.dir / "pages.jsonl"))}
-    data, keys = [], {}
+    data, keys, old = [], {}, []
+    if a.keep:
+        old = json.loads((a.page / "data.json").read_text())
+        before = json.loads((a.dir / "key.json").read_text())
+        keys = {d["id"]: before[d["id"]] for d in old}
     for sid in pages:
+        if sid in keys:
+            continue
         if not (a.dir / "images" / f"{sid}.png").exists():
             print("no patch", sid); continue
+        if any(sid not in reads[m] for m in reads):
+            print("not read yet", sid); continue
         rng = random.Random(f"{a.seed}-{sid}-check")
         cut = {m: tokens(reads[m].get(sid, {})) for m in reads}
         segs = alarms(split([cut[m][0] for m in MAIN]), cut[ALARM][0])
@@ -273,8 +285,8 @@ def main():
             n = sum(bool(key(w)) for w in line[:i])
             check["y"] = place(out, (n, n + sum(bool(key(w)) for w in line[i:j])), reads[ALARM].get(sid, {})) or check["y"]
             if a.full and sid not in pilot and more.random() < 1 / 3:
-                check["t"], old, new = plant(check["t"], more)
-                planted = old and {"was": old, "shown": new}
+                check["t"], was, new = plant(check["t"], more)
+                planted = was and {"was": was, "shown": new}
         im = Image.open(a.dir / "images" / f"{sid}.png").convert("L")
         if im.width > 1400:
             im = im.resize((1400, round(im.height * 1400 / im.width)), Image.LANCZOS)
@@ -284,6 +296,7 @@ def main():
         keys[sid] = {"spots": k, "planted": planted, "looped": [m for m in cut if cut[m][1]], "words": {m: len(cut[m][0]) for m in cut}}
         print(sid, keys[sid]["words"], "spots", len(k), dict(Counter(v["kind"] for v in k.values())), "looped", keys[sid]["looped"])
     random.Random(a.seed).shuffle(data)                     # not in date order, so tiredness doesn't land on one period
+    data = old + data
     data.sort(key=lambda d: d.get("pilot", False))
     (a.page / "data.json").write_text(json.dumps(data, ensure_ascii=False, indent=0))
     (a.dir / "key.json").write_text(json.dumps(keys, ensure_ascii=False, indent=1))
