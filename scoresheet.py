@@ -59,6 +59,10 @@ def region_of(name: str) -> str:
         return "YOLOv8m"              # newsprint-layout-yolov8m, tuned on corrected American Stories boxes
     if name.startswith("npo016-as") or name == "chandra2-as-boxes":
         return "AS-YOLO"
+    if name.startswith("run-y8m-"):
+        return "YOLOv8m"              # NealCaren/newsprint-layout-yolov8m (layout_bench.py)
+    if name.startswith("run-as-"):
+        return "AS-YOLO"              # the same runs with the American Stories model
     if name.endswith("-wholepage") or "wholepage" in name:
         return "none"
     if "doclayout" in name:
