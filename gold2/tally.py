@@ -4,12 +4,15 @@
     python3 gold2/tally.py --dir <dir> --page <page dir> --answers <answers.jsonl>
 
 answers.jsonl has a line a patch: {"id": ..., "data": {"spots": ..., "check": ...}}, as the page saves them. The text a
-person chose or typed is right; places in settled.json are right as settled. A reader's errors in a place are the
-word edit distance from its reading. Places that can't be read, and places with a fraction, are left out. Agreed words count as right for all
-three, so an error they share goes unseen. Prints "id words glm-ocr qwen-plain paddleocr-vl", then how many spot-check
-passages with a planted error had that word changed back, and how many without one were changed.
+person chose or typed is right; places in settled.json are right as settled. A reader's errors in a box are the
+words it lacks or the words it has too many, whichever is more, wherever they stand, so two columns read in another
+order aren't errors. The last three numbers are what place-by-place edit distance adds: mostly order. Places that
+can't be read, and places with a fraction, are left out. Agreed words count as right for all three, so an error they
+share goes unseen. Prints "id words", errors for glm-ocr, qwen-plain and paddleocr-vl, and their order numbers, then
+how many spot-check passages with a planted error had that word changed back, and how many without one were changed.
 """
 import argparse, json
+from collections import Counter
 from pathlib import Path
 
 from compare import MAIN, key
@@ -33,7 +36,7 @@ def main():
     ap.add_argument("--answers", required=True, type=Path)
     a = ap.parse_args()
     load = lambda p: json.loads(p.read_text()) if p.exists() else {}
-    data, keys, settled = load(a.page / "data.json"), load(a.dir / "key.json"), load(a.page / "settled.json")
+    data, keys, settled = load(a.page / "data.json"), load(a.dir / "key.json"), load(a.page / "settled.json") | load(a.page / "order.json")
     fractions = load(a.page / "fractions.json")   # never scored
     pages = (a.page / "pages.json").exists()
     got = {}
@@ -41,7 +44,7 @@ def main():
         if "{" in l:
             r = json.loads(l[l.index("{"):]); got[r["id"]] = r.get("data", r)
     shown = caught = touched = clean = other = 0
-    print("id", "words", *MAIN)
+    print("id", "words", *MAIN, *(m + "-order" for m in MAIN))
     for d in data:
         ans = got.get(d["id"])
         asks = [x for x in d["text"] if "q" in x and x["q"] not in settled and x["q"] not in fractions]
@@ -50,6 +53,7 @@ def main():
         if not ans or not (ans.get("marked") or pages):
             continue
         n, wrong, k = 0, dict.fromkeys(MAIN, 0), keys[d["id"]]
+        gold, read = Counter(), {m: Counter() for m in MAIN}
         for x in d["text"]:
             if "t" in x:
                 n += len(words(x["t"])); continue
@@ -60,13 +64,14 @@ def main():
                 break
             if s.get("unreadable"):
                 continue
-            right = words(s["text"]); n += len(right)
+            right = words(s["text"]); n += len(right); gold.update(right)
             for o in k["spots"][x["q"]]["options"]:
                 for m in o["readers"]:
                     if m in wrong:
-                        wrong[m] += distance(right, words(o["text"]))
+                        wrong[m] += distance(right, words(o["text"])); read[m].update(words(o["text"]))
         else:
-            print(d["id"], n, *wrong.values())
+            free = [max(sum((gold - read[m]).values()), sum((read[m] - gold).values())) for m in MAIN]
+            print(d["id"], n, *free, *(w - f for w, f in zip(wrong.values(), free)))
             c = ans.get("check")
             if d["check"] and c:
                 p = k.get("planted")

@@ -131,7 +131,7 @@ $('zoom').oninput=size;const ro=new ResizeObserver(()=>D.length&&size());ro.obse
  try{const r=await fetch('pages.json');if(r.ok){P=(await r.json()).sort((a,b)=>a.ids.length-b.ids.length);const by=Object.fromEntries(D.map(d=>[d.id,d]));D=P.flatMap(g=>[...g.ids.map((i,n)=>({...by[i],n:n+1,of:g.ids.length})),{...g,page:true}]);document.querySelector('h1').textContent='Newspaper page checker'}}catch{}
  try{const r=await fetch('marks.json');if(r.ok)M=await r.json()}catch{}
  try{const r=await fetch('settled.json');if(r.ok)R=await r.json()}catch{}
- try{const r=await fetch('fractions.json');if(r.ok)Object.assign(R,await r.json())}catch{} // null: left unsettled
+ for(const f of['fractions','order'])try{const r=await fetch(f+'.json');if(r.ok)Object.assign(R,await r.json())}catch{} // null: left unsettled
  try{db=await Promise.race([window.claude?.use?.('db')??null,new Promise(r=>setTimeout(()=>r(null),60000))])}catch{}
  if(db){let id=null;try{id=await(await window.claude.use('user'))?.id()}catch{}if(id)home='checkers/'+id+'/answers';else db=null}
  let ok=!db;if(db)for(let i=0;i<3&&!ok;i++)try{const s=await db.collection(home).limit(1000).get();if(!s.metadata?.fromCache||!s.empty){s.docs.forEach(x=>A[x.id]={...blank(),...JSON.parse(JSON.stringify(x.data()))});ok=true}}catch{await new Promise(r=>setTimeout(r,1500))}
