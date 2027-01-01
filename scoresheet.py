@@ -53,6 +53,10 @@ def region_of(name: str) -> str:
         return "Ensemble"             # MinerU layout ∪ DocLayout holes
     if name.endswith("-samebox"):
         return "Same boxes"           # PP-DocLayout, cut and ordered once for all models
+    if name.startswith("run-y8m-"):
+        return "YOLOv8m"              # NealCaren/newsprint-layout-yolov8m (layout_bench.py)
+    if name.startswith("run-as-"):
+        return "AS-YOLO"              # the same runs with the American Stories model
     if name.endswith("-wholepage") or "wholepage" in name:
         return "none"
     if "doclayout" in name:
