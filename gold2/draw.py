@@ -15,7 +15,7 @@ Stdlib plus Pillow. Safe to rerun: finished work is kept. Stays under the Librar
 """
 import argparse, http.client, json, random, threading, time, urllib.error, urllib.parse, urllib.request
 from calendar import monthrange
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
 
 SLOTS = [(1770, 1799, 1), (1800, 1829, 1), (1830, 1849, 1), (1850, 1859, 1), (1860, 1869, 1), (1870, 1879, 1),
@@ -26,20 +26,53 @@ FULL = [(1770, 1799, 15), (1800, 1829, 15), (1830, 1849, 15), (1850, 1859, 15), 
         (1931, 1940, 15), (1941, 1950, 15), (1951, 1963, 15)]
 SITE, PER, LIMIT = "https://www.loc.gov/collections/chronicling-america/", 100, 100_000
 AGENT = {"User-Agent": "newsbench-sampler/1.0"}
-last, lock = [0.0], threading.Lock()
+AHEAD, WORKERS = 8, 4                                     # pages looked up ahead of time, and threads doing it
+last, lock, stop, kept, keep = [0.0], threading.Lock(), threading.Event(), {}, threading.Lock()
+
+
+def once(key, fn):
+    """fn()'s answer, asked for once however many threads want it. Failures are not kept."""
+    with keep:
+        f = kept.get(key)
+        mine = f is None
+        if mine:
+            f = kept[key] = Future()
+    if mine:
+        try:
+            f.set_result(fn())
+        except BaseException as e:
+            with keep:
+                kept.pop(key, None)
+            f.set_exception(e)
+    return f.result()
+
+
+def fetch(url):
+    def get():
+        with urllib.request.urlopen(urllib.request.Request(url, headers=AGENT), timeout=180) as r:
+            return r.read()
+    return once(url, get)
 
 
 def search(start, end, page=1, rows=PER):
+    return once((start, end, page, rows), lambda: ask(start, end, page, rows))
+
+
+def ask(start, end, page, rows):
     q = urllib.parse.urlencode({"dl": "page", "dates": f"{start}/{end}", "c": rows, "sp": page, "fo": "json",
                                 "at": "pagination,results"})      # start_date and end_date are ignored by the JSON reply
     for attempt in range(4):
         with lock:                                        # one search every 3.5 seconds, whatever the thread
             time.sleep(max(0, last[0] + 3.5 - time.time())); last[0] = time.time()
+            if stop.is_set():
+                raise SystemExit("stopped")
         try:
             r = json.load(urllib.request.urlopen(urllib.request.Request(f"{SITE}?{q}", headers=AGENT), timeout=90))
             return int(r["pagination"]["of"]), r["results"]
         except urllib.error.HTTPError as e:
             if e.code == 429:
+                print("429 from loc.gov: blocked for an hour", flush=True)
+                stop.set()                                # no other thread may ask again
                 raise SystemExit("429 from loc.gov: blocked for an hour. Rerun after that; finished work is kept.")
             if e.code == 404 and attempt == 1:            # past the last result, or nothing in these dates
                 print("404", start, end, "page", page, flush=True)
@@ -88,6 +121,32 @@ def full_size(row):
             return u.split("#")[0].split("/full/")[0] + "/full/pct:100/0/default.jpg"
 
 
+def judge(row, titles, attempt):
+    """(why the page can't be used or None, languages, title number, image address)"""
+    if row is None:
+        return "no such result", [], "", None
+    lang = [str(l).lower() for l in (row.get("language") or [])]
+    lccn, url, why = first(row.get("number_lccn")), full_size(row), None
+    if lang and "english" not in lang:
+        why = "not English: " + ", ".join(lang)
+    elif lccn in titles and attempt < 200:
+        why = "title already drawn"
+    elif not url or not lccn:
+        why = "no image or title number in the record"
+    return why, lang, lccn, url
+
+
+def look_ahead(seed, sid, years, counts, cache, titles):
+    """Fetch what main() will ask for at this id. It makes the same draws and decides nothing."""
+    rng = random.Random(f"{seed}-{sid}")
+    for attempt in range(300):
+        y = rng.choices(years, [counts[str(v)] for v in years])[0]
+        why, _, _, url = judge(pick(rng, y, counts[str(y)], cache), titles, attempt)
+        if why is None:
+            fetch(url)
+            return
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", required=True, type=Path)
@@ -113,38 +172,29 @@ def main():
     xf = a.out / "halves.json"                            # page counts of part-years, kept for a rerun
     if xf.exists():
         cache = json.loads(xf.read_text())
-    for lo, hi, n in slots:
-        years = list(range(lo, hi + 1))
-        for i in range(n):
-            sid = f"p{lo}-{i + 1}"
-            if sid in done:
-                continue
+    work = [(f"p{lo}-{i + 1}", lo, list(range(lo, hi + 1))) for lo, hi, n in slots for i in range(n)]
+    work = [w for w in work if w[0] not in done]
+    ex, ahead = ThreadPoolExecutor(WORKERS), {}
+    try:
+        for at, (sid, lo, years) in enumerate(work):
+            for s, _, ys in work[at:at + AHEAD]:
+                if s not in ahead:
+                    ahead[s] = ex.submit(look_ahead, a.seed, s, ys, counts, cache, titles)
+            ahead.pop(sid).exception()                    # wait for it; a failure is met again, and dealt with, below
             rng = random.Random(f"{a.seed}-{sid}")
             for attempt in range(300):
                 y = rng.choices(years, [counts[str(v)] for v in years])[0]
                 row = pick(rng, y, counts[str(y)], cache)
-                xf.write_text(json.dumps(cache))
-                why = None
-                if row is None:
-                    why, row = "no such result", {}
-                else:
-                    lang = [str(l).lower() for l in (row.get("language") or [])]
-                    lccn = first(row.get("number_lccn"))
-                    url = full_size(row)
-                    if lang and "english" not in lang:
-                        why = "not English: " + ", ".join(lang)
-                    elif lccn in titles and attempt < 200:
-                        why = "title already drawn"
-                    elif not url or not lccn:
-                        why = "no image or title number in the record"
-                    else:
-                        try:
-                            req = urllib.request.Request(url, headers=AGENT)
-                            data = urllib.request.urlopen(req, timeout=180).read()
-                            (a.out / "scans" / f"{sid}.jpg").write_bytes(data)
-                            im = Image.open(a.out / "scans" / f"{sid}.jpg").convert("RGB")
-                        except (OSError, ValueError, http.client.HTTPException) as e:
-                            why = f"image failed: {e}"
+                xf.write_text(json.dumps(dict(cache)))
+                why, lang, lccn, url = judge(row, titles, attempt)
+                row = row or {}
+                if why is None:
+                    try:
+                        (a.out / "scans" / f"{sid}.jpg").write_bytes(fetch(url))
+                        kept.pop(url, None)
+                        im = Image.open(a.out / "scans" / f"{sid}.jpg").convert("RGB")
+                    except (OSError, ValueError, http.client.HTTPException) as e:
+                        why = f"image failed: {e}"
                 if why is None:
                     break
                 with open(a.out / "skipped.jsonl", "a") as fh:
@@ -166,6 +216,8 @@ def main():
                 fh.write(json.dumps(rec) + "\n")
             titles.add(lccn)
             print(sid, rec["date"], rec["title"], im.size, flush=True)
+    finally:
+        stop.set(); ex.shutdown(wait=False, cancel_futures=True)
 
 
 if __name__ == "__main__":
