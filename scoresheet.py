@@ -36,6 +36,8 @@ def harness_of(name: str) -> str:
         return "progmag-ocr"          # external progressive-magazines-ocr
     if name.endswith("-samebox"):
         return "page_boxes.py"        # damage/: one shared set of boxes for every model
+    if name.startswith("chandra2"):
+        return "chandra-ocr"          # chandra_bench.py / newspaper-ocr's benchmarks/newsbench: Datalab's own client
     if name.startswith("ensemble"):
         return "MinerU+npo"           # MinerU base + newspaper-ocr hole patching
     return "newspaper-ocr"
@@ -53,6 +55,10 @@ def region_of(name: str) -> str:
         return "Ensemble"             # MinerU layout ∪ DocLayout holes
     if name.endswith("-samebox"):
         return "Same boxes"           # PP-DocLayout, cut and ordered once for all models
+    if name.startswith("npo016-y8m"):
+        return "YOLOv8m"              # newsprint-layout-yolov8m, tuned on corrected American Stories boxes
+    if name.startswith("npo016-as") or name == "chandra2-as-boxes":
+        return "AS-YOLO"
     if name.startswith("run-y8m-"):
         return "YOLOv8m"              # NealCaren/newsprint-layout-yolov8m (layout_bench.py)
     if name.startswith("run-as-"):
