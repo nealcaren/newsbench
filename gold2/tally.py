@@ -1,0 +1,76 @@
+#!/usr/bin/env python3
+"""Each main reader's word errors on the patches a checker has finished.
+
+    python3 gold2/tally.py --dir <dir> --page <page dir> --answers <answers.jsonl>
+
+answers.jsonl has a line a patch: {"id": ..., "data": {"spots": ..., "check": ...}}, as the page saves them. The text a
+person chose or typed is right; places in settled.json are right as settled. A reader's errors in a place are the
+word edit distance from its reading. Places that can't be read are left out. Agreed words count as right for all
+three, so an error they share goes unseen. Prints "id words glm-ocr qwen-plain paddleocr-vl", then how many spot-check
+passages with a planted error had that word changed back, and how many without one were changed.
+"""
+import argparse, json
+from pathlib import Path
+
+from compare import MAIN, key
+
+words = lambda text: [k for k in (key(w) for w in text.split()) if k]
+
+
+def distance(a, b):
+    row = list(range(len(b) + 1))
+    for i, x in enumerate(a, 1):
+        last, row[0] = row[0], i
+        for j, y in enumerate(b, 1):
+            last, row[j] = row[j], min(row[j] + 1, row[j - 1] + 1, last + (x != y))
+    return row[-1]
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--dir", required=True, type=Path)
+    ap.add_argument("--page", required=True, type=Path)
+    ap.add_argument("--answers", required=True, type=Path)
+    a = ap.parse_args()
+    load = lambda p: json.loads(p.read_text()) if p.exists() else {}
+    data, keys, settled = load(a.page / "data.json"), load(a.dir / "key.json"), load(a.page / "settled.json")
+    got = {}
+    for l in a.answers.read_text().splitlines():
+        if "{" in l:
+            r = json.loads(l[l.index("{"):]); got[r["id"]] = r.get("data", r)
+    shown = caught = touched = clean = other = 0
+    print("id", "words", *MAIN)
+    for d in data:
+        ans = got.get(d["id"])
+        if not ans or not ans.get("marked"):
+            continue
+        n, wrong, k = 0, dict.fromkeys(MAIN, 0), keys[d["id"]]
+        for x in d["text"]:
+            if "t" in x:
+                n += len(words(x["t"])); continue
+            s = ans["spots"].get(x["q"]) or ({"text": x["o"][settled[x["q"]]]} if x["q"] in settled else None)
+            if s is None:
+                break
+            if s.get("unreadable"):
+                continue
+            right = words(s["text"]); n += len(right)
+            for o in k["spots"][x["q"]]["options"]:
+                for m in o["readers"]:
+                    if m in wrong:
+                        wrong[m] += distance(right, words(o["text"]))
+        else:
+            print(d["id"], n, *wrong.values())
+            c = ans.get("check")
+            if d["check"] and c:
+                p = k.get("planted")
+                if p:
+                    shown += 1
+                    caught += c["text"].split().count(p["was"]) > d["check"]["t"].split().count(p["was"])
+                    other += c["text"] != d["check"]["t"]
+                else:
+                    clean += 1; touched += c["text"] != d["check"]["t"]
+    print(f"planted errors shown {shown}, put right {caught}, passage changed in any way {other}; passages without one {clean}, changed {touched}")
+
+
+if __name__ == "__main__":
+    main()
