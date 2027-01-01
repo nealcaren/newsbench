@@ -276,6 +276,7 @@ def one(job):
             break
         skipped.append([n, res["skip"]])
     if hand.get("box"):
+        res.pop("skip", None)                             # a box set by hand stands, whatever the program found
         res = {**res, "point": hand.get("point", res.get("point", 1)), "box": hand["box"], "flags": ["by hand"]}
     if "skip" in res:
         return sid, {"skipped": skipped, "flags": ["nothing found"]}, None
