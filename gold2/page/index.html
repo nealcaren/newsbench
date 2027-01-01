@@ -83,7 +83,7 @@ const draw=()=>{const d=cur(),S=qs(d),w=$('work'),a=ans();nav();w.replaceChildre
   const l=el('label','','None of these: type what is printed');l.htmlFor='typed';const t=el('textarea');t.id='typed';t.rows=2;t.value=got&&got.pick==null?got.text:'';
   t.onfocus=()=>{if(!t.value&&s.o.length)t.value=s.o.reduce((x,y)=>y.length>x.length?y:x,'')};
   const r=el('div','row'),ok=el('button','go','Use typed text');ok.onclick=()=>{if(t.value.trim())put({typed:true,text:t.value.trim()})};r.append(back(),ok);
-  w.append(l,t,el('small','','Keep misprints and old spellings as printed, but write the old long s (ſ) as s. If only some letters can be read, type one ? for each letter that can’t, as in Al?o. The red band on the scan is only roughly in the right place.'),r);return}
+  w.append(l,t,el('small','','Keep misprints and old spellings as printed, but write the old long s (ſ) as s. Write fractions like 42 3/4. If only some letters can be read, type one ? for each letter that can’t, as in Al?o. The red band on the scan is only roughly in the right place.'),r);return}
  if(step===last(d)&&d.check){scan(d.check.y,false);w.append(el('h2','','Spot check'),el('p','','Read this passage against the scan and fix anything that differs from the print, including misprints that were quietly corrected. Some passages hold an error we planted on purpose, to measure how many get caught. Skip the […] gaps.'));
   const t=el('textarea');t.id='passage';t.rows=8;t.value=a.check?.text??d.check.t;t.setAttribute('aria-label','Passage');
   const r=el('div','row'),b=el('button','go','Passage now matches the print');b.onclick=()=>{a.check={text:t.value,changed:t.value!==d.check.t};save();next()};r.append(back(),b);w.append(t,r);return}
@@ -93,7 +93,8 @@ const draw=()=>{const d=cur(),S=qs(d),w=$('work'),a=ans();nav();w.replaceChildre
 let keys={};addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey||/TEXTAREA|INPUT/.test(e.target.tagName)||e.repeat)return;if(e.key==='Enter'&&e.target.tagName==='BUTTON')return;const b=keys[e.key]||keys[e.key.toLowerCase()];if(b){e.preventDefault();b.click()}});
 $('zoom').oninput=size;const ro=new ResizeObserver(()=>D.length&&size());ro.observe($('scan'));
 (async()=>{
- D=await(await fetch('data.json')).json();
+ const SKIP=['p1850-10','p1880-25','p1890-28']; // not in English, though the Library lists the paper as English
+ D=(await(await fetch('data.json')).json()).filter(d=>!SKIP.includes(d.id));
  try{db=await Promise.race([window.claude?.use?.('db')??null,new Promise(r=>setTimeout(()=>r(null),60000))])}catch{}
  if(db){let id=null;try{id=await(await window.claude.use('user'))?.id()}catch{}if(id)home='checkers/'+id+'/answers';else db=null}
  let ok=!db;if(db)for(let i=0;i<3&&!ok;i++)try{const s=await db.collection(home).limit(1000).get();if(!s.metadata?.fromCache||!s.empty){s.docs.forEach(x=>A[x.id]={...blank(),...JSON.parse(JSON.stringify(x.data()))});ok=true}}catch{await new Promise(r=>setTimeout(r,1500))}
