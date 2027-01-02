@@ -119,6 +119,16 @@ visible fragment (`Sar-` / `The`), in the gold and in any output that copies the
 Effect: complete systems' `overall` moves by 0.001 or less. The original volunteer text
 (gold v1) goes from 0.971 to 0.970.
 
+### Two misprints restored (2027-01)
+
+Rows `P001` and `P002` put back two misprints that the volunteer text had corrected:
+`sufffrage` (`mss3413201315-4`) and `fightng` (`mss3413201417-20`). Both were confirmed on the
+scan. They turned up where two classic OCR engines, docTR and Tesseract, read the same
+non-word. Only part of the words flagged that way were looked at, so others may remain.
+
+Effect: no system's `overall` moves by more than 0.00001, and the order of the score sheet
+doesn't change.
+
 ## Files
 
 ```
