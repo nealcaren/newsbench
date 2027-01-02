@@ -21,7 +21,7 @@ import re
 from collections import Counter
 from pathlib import Path
 
-from score import load_text
+from score import fill_unread, load_text
 
 HERE = Path(__file__).resolve().parent
 REF = HERE / "txt"
@@ -79,8 +79,9 @@ def main():
     for m in models:
         wa = rr = pp = ff = 0.0
         for name in common:
-            rw = words(load_text(REF / name))
-            hw = words(load_text(m / name))
+            htext = load_text(m / name)
+            rw = words(fill_unread(load_text(REF / name), htext))
+            hw = words(htext)
             wa += max(0.0, 1 - wer(rw, hw))
             P, R, F = bow(rw, hw)
             rr += R; pp += P; ff += F

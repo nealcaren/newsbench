@@ -171,7 +171,7 @@ STATE OF TRADE.
 WOOL AND WOOLLENS.
 
 ANOTHER ACTIVE WEEK - TOTAL SALES OF 2,678,288 LBS. - A DECREASE OF ABOUT
-200,000 LBS. OVER THE PREVIOUS WEEK - LARGE EXPORT MOVEMENT IN SOLE LEATHER-
+200,000 LBS. OVER THE PREVIOUS WEEK - LARGE EXPORT MOVEMENT IN SOLE LEATHER—
 SALES OF 30,000 SIDES BY ONE DEALER- OTHER MERCHANDISE MOVEMENTS.
     The wool market, reviewed in detail elsewhere has been fairly active, the sales footing
 up 2,678,288 lbs. against 2,881,523 lbs last week, or a decrease of about 200,000 lbs. most
@@ -215,7 +215,7 @@ cotton in New York advanced 1-16c and futures 4 @ 6 decimal points.  At Chicago,
 1/2c lower, and corn 7/8c up with oats 1/2c advance.  Pork, at the same market, closed nominally
 unchanged, and lard advanced  5@ 7 1/2c.  The Milwaukee wheat market closed dull at a slight
 decline in prices.  Wheat and corn closed dull at Toledo, and oats nominal, while corn and oats
-closed firm at Peoria.  At New York corn closed quiet and oats firmer, and a Baltimore wheat closed
+closed firm at Peoria.  At New York corn closed quiet and oats firmer, and at Baltimore wheat closed
 easy and corn steady.
 
 BOSTON MARKETS
@@ -231,7 +231,7 @@ lbs for the two previous weeks' transactions.
     The sales, as collected from the several houses and given in detail below, show a decrease of about
 200,000 lbs, most of which is in foreign wool, the decrease of that being 137,000 lbs. The sales of domestic
 have been about (?) less than last week, the total being 2,487,088 lbs. against 2,555,723 lbs last week.  There
-has been a marked decrease in the sales of pulled wool, amounting to 239,000 lbs., and in Michigan and
+has been a marked decrease in the sales of pulled wool, amounting to 230,000 lbs., and in Michigan and
 Wisconsin of  99,067 lbs. Other decreases have been in Ohio and Pennsylvania of 98,000 lbs., in unwashed
 and unmerchantable of 80,000 lbs, and in California fall of 80,000 lbs.  The increases in the sales have been
 in Texas, Territory, &c., of 273,000 lbs in California spring of 264,000 lbs. and in combing and (?) of 73,000 lbs.
@@ -506,7 +506,7 @@ NEW YORK, June 30, 1881—The Commercial Bulletin
 says: The cotton goods market has presented pretty
 much the same general features noted in last report.
 Operations on the part of package buyers continue light,
-and but little improvement in the demand is looked for
+and ?ut little improvement in the demand is looked for
 until about the middle of next month, but plain and col-
 ored cottons, cotton flannels, &c, are moving steadily on
 account of back orders, which absorb to a great extent
@@ -743,7 +743,7 @@ SALMON FALLS MANUFACTURING COMPANY
 A DIVIDEND of Four per cent, will be payable at the Treasurer's office, No. 40 Water Street, on FRIDAY,
 July 1, 1881, to Stockholders of record this day.
                     HOWARD STOCKTON, Treasurer,
-Boston, June 15, 1881        16-8-21-25-28-1W
+Boston, June 15, 1881        16-18-21-25-28-1W
 
 CABOT MANUFACTURING CO.
 A DIVIDEND of five per cent, to Stockholders of record this day will be payable July 1 at the
@@ -848,7 +848,7 @@ STEAMSHIPS SAILING DIRECT FROM
 Calling at Queenstown, Cork Harbor Steerage Passage at Low Rates.
 
 ATLAS..................................Sat, July 2               MALTA.................................Sat. July 23
-SAMATRA............................Sat. July 9              OLYMPUS............................Sat. July 30
+SAMARIA............................Sat. July 9              OLYMPUS............................Sat. July 30
 MARATHON.......................Sat. July 16            ATLAS....................................Sat. Aug. 6
    Passengers embark at Cunard wharf, East Boston.
 
@@ -878,7 +878,7 @@ North German Lloyd
 Rates of passage - From New York to Southampton, London, Havre and Bremen, first cabin $100, second
 cabin $60, STEERAGE $30.  From Bremen $120, $72, and $28.   The round trip $185 ,$110 and $50.  Steamers
 sail from pier between Second and Third streets, Hoboken, N.J. For freight or passage apply to OELRICHS & CO.,
-2 Bowling Green, New York, or to J. SCHUMACKER & CO., 18 Doane Street, Agents for Boston.
+2 Bowling Green, New York, or to J. SCHUMACHER & CO., 19 Doane Street, Agents for Boston.
 
 NOTICE
 Steamer HABSBURG, Capt. Rink will leave as an extra steamer on Saturday, July 2 at 2 P.M. First-class Passengers
@@ -916,7 +916,7 @@ UNDERWRITERS' SALE
          OF 
 S.S. "OTTAWA."
 Messrs. Maxham & Co. will sell by auction on WEDNESDAY, the 6th July prox., at the Queen's wharf Quebec.  The new screw
-steamship OTTAWA, as she now lies, or did lie, wrecked at Cap La Roche, opposite St. Jean River, St. Lawrence.
+steamship OTTAWA, as she now lies, or did ?ie, wrecked at Cap La Roche, opposite St. Jean River, St. Lawrence.
   The S.S. Ottawa was built on the Clyde, by Messrs. C. Connall & Sons; engined by Messrs, John and James Thompson & Sons,
 Glasgow; first went to sea in November last; is 3712 tons, 370 feet in length over all, 40 feet beam, and depth of hold 32 feet,
 500 horsepower; compound engines and all modern improvements.
@@ -1019,10 +1019,10 @@ STOCKS
 TOMORROW, at 11 1/2 o'clock - at office
 25 shares Broadway National Bank.
 30 do Camperdown Mills, Greenville, So. Carolina (Div. off.)
-                      -By order of Administrator-
+                      -By order of Administrator—
 322 do Victoria Mining Co. of Lake Superior
- 23 do Hocking Iron Co.
-                   -Also-
+ 25 do Hocking Iron Co.
+                   -Also—
 17 do Globe National Bank.
 100 do Union Cotton Manufacturing Co., Fall River,
   5 do National Bank of the Commonwealth.
@@ -1034,21 +1034,21 @@ TOMORROW, at 11 1/2 o'clock - at office
 20 do National Tube Works
 20 do Connecticut & Passumpsic River R.R. (Pref.)
 2  do Manchester & Lawrence Railroad.
-19 do Rutland Railroad Co. (Pref.)
+10 do Rutland Railroad Co. (Pref.)
  4  do Boston and Albany Railroad
  2  do Ogdensburg & Lake Champlain R.R. (Com.)
 100 do Boston Equipment Co.
 10 do American Rapid Telegraph Co.
 100 do Napa Consol, Quicksilver Mining Co.
 125 do Hibbard Antimony Co.
- 90 do Phoenix Cooper Mining Co.
+ 90 do Phoenix Copper Mining Co.
 500 do Huron Mining Co. (Assessment unpaid.)
 713 do Union Copper, Land and Mining Co. of Lake Superior
 1/2 share Pullman Palace Car Co.
 $2000 Portland 6's, 1907 (Railroad loan.)
 $  100 Vermont Central Railroad 1st mort. 7's 1886 (Consol.)
 $5000 San Pedro & Canon Del Agua Mining Co. income 7's, 1900 (July coupon on.)
-$200 Vermont Central Railroad 1st mort. 7's 1886 (Consol.)
+$300 Vermont Central Railroad 1st mort. 7's 1886 (Consol.)
 $1000 Boston 6's, 1894 (Mun. loan)
 $1000 Rockland 6's, 1902, (Railroad loan.)
 $1000 Kansas City, Fort Scott & Gulf Railroad 7's, 191 (Branch).
@@ -1082,7 +1082,7 @@ TOMORROW, at 12 o'clock - at 51 State street,
   5 do Brunswick Berth Co.
 40 do Glendon Iron Co.
  7 do  Amory Manufacturing Co.,
-28 do Boston and Maine Railroad.
+28 do Boston & Albany Railroad.
  6 do Boston and Maine Railroad.
 12 do Boston & Providence Railroad.
 11 do Old Colony Railroad.
@@ -1092,9 +1092,9 @@ TOMORROW, at 12 o'clock - at 51 State street,
  1 do Boston Gas Light Co.
 50 do Champion Iron Co.
 50 do Shoe & Leather National Bank.
-    -By Order of Executor-
+    -By Order of Executor—
  7 do Suffolk National Bank
-                -Also-
+                -Also—
  6 do Laskey Manufacturing Co.
 10 do National Exchange Bank.
 75 do North Chicago Rolling Mills.
@@ -1153,7 +1153,7 @@ The Genteel and Desirable Brick Dwelling House,
 
 on MONDAY, July 11, at 4 o'clock P.M.,on the premises.  Will be sold to the highest bidder the 3 story
 brick dwelling house, with frame L. 67 Centre st., Boston Highlands, containing 10 rooms, bath, etc.
-The lot contains about 1209 square feet, and has right of passage in a count 26 feet wide.
+The lot contains about 1209 square feet, and has right of passage in a court 26 feet wide.
    For investment or occupancy the location is unsurpassed.
    $200 to be paid at sale.
    For further particulars inquire of Auctioneers, No. 9

@@ -119,6 +119,34 @@ visible fragment (`Sar-` / `The`), in the gold and in any output that copies the
 Effect: complete systems' `overall` moves by 0.001 or less. The original volunteer text
 (gold v1) goes from 0.971 to 0.970.
 
+### Third round of corrections (2027-01): NewsBench 1.0, corrected
+
+Rows `P001`–`P046` in [`gold-errata.csv`](gold-errata.csv), on seven pages; 40 of them are on
+two 1881 pages, `mss3413201856-23` and `-40`. Each was checked on an enlarged crop of the scan;
+[`gold-errata-images.md`](gold-errata-images.md) shows the crops beside the old and new text.
+
+- 37 wrong words or numbers (*marker* for *Market*, *23* for *25*), found where most of nine
+  systems gave the same other reading. One of them keeps a printed misprint: the systems read
+  *prudence*, but the print has *prudeuce*.
+- 2 misprints the volunteers had put right (*sufffrage*, *fightng*). Only some such words were
+  looked at, so others may remain.
+- 5 dashes at a line end typed as hyphens, which made the scorer join two words.
+
+- 2 words whose first letter nobody can read: *?ut* (*but* or *out*) and *?ie* (*lie* or *tie*).
+
+One more suspected number, 256 or 250, was read by a person as 256, as the gold had it
+(`gold-audit.csv`, `U001`).
+
+**Unreadable letters.** A `?` joined to the letters after it stands for one letter that can't be
+read. Before scoring, `fill_unread` in `score.py` puts in the letter the system wrote, if its
+word fits the rest and stands among the same neighbours. So *but* and *out* are both right, and
+so is *ut*, which leaves out what can't be read; a system that wrote none of these loses the word.
+U+FFFD (`�`) does the same anywhere in a word, for a last letter, where a `?` is a question mark.
+
+Effect: no system's `overall` moves by more than 0.0001 or its `bowF1` by more than 0.0003, and
+the order of the score sheet doesn't change. The earlier reference is kept in `txt-2026-12/` and
+its score sheet in `docs/scoresheet-2026-12.csv`; `--gold txt-2026-12` reproduces it exactly.
+
 ## Files
 
 ```
@@ -155,6 +183,22 @@ Metrics reported per model in `ocr-results/`:
 | `chrF` | character n-gram F-score (n=1..6, β=2) | robust |
 | `bowF1` | bag-of-words F1 (page as a multiset of tokens) | **free** |
 | `gap` | `bowF1 − overall` = the reading-order / segmentation penalty | — |
+
+**Kinds of mistakes** (`error_types.py`, `error_rates.py`; results in `docs/error-rates.md`).
+Every place where a system differs from the gold is given one type by rule: a typo or old
+spelling put right, a word misread as another word or as a non-word, a wrong number, a
+completed word, print skipped, words repeated or added. Fractions are left out. Print that
+runs off the scan is kept apart (`docs/error-areas.csv`). Checks made on the scans, Jan 2027:
+
+- 179 places were opened because most of the nine models gave the same other reading. The
+  gold looked wrong at 41. On a closer look 38 were corrected (third round, above); the
+  other 3 are too worn to be sure of: one was kept, and two have an unreadable letter.
+- In 98 mistakes drawn at random before that, 10 were the gold's errors; 8 of those are among
+  the 41.
+- `docs/trap-words.csv` lists misprints, old spellings, dialect and cut-off words picked
+  from the gold alone. Misprints the volunteers themselves put right are not in it.
+- `docs/rewrites.csv` lists phrases put in other words, picked by hand from candidates a rule
+  finds, so it is a lower bound.
 
 **Why more than one number.** Plain CER is a global sequence edit distance: a page whose
 words are all correct but whose articles are in the wrong order is penalised almost as

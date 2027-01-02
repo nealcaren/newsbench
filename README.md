@@ -28,9 +28,10 @@ volunteer gold-standard transcription.
 
 Pages were verified by eye to be true full newspaper sheets and required to carry a
 long gold transcription (≥ ~1,900 words). Two pages whose volunteer gold covered only
-part of the page were completed from the scans, so all 19 are scored. 488 errors in two rounds (typos, modernized spellings,
+part of the page were completed from the scans, so all 19 are scored. 534 errors in three rounds (typos, modernized spellings,
 skipped lines, duplicated passages, words guessed where the scan shows nothing) were corrected against the scans to a diplomatic
-standard; each is listed in [docs/gold-errata.csv](docs/gold-errata.csv). See
+standard; each is listed in [docs/gold-errata.csv](docs/gold-errata.csv), the latest 46 with
+[pictures from the scans](docs/gold-errata-images.md). See
 **[docs/methodology.md](docs/methodology.md)** for corpus selection, sourcing caveats,
 the restored pages, the corrections, and provenance.
 
@@ -53,7 +54,10 @@ pip install -r requirements.txt   # rapidfuzz (fast); scipy for score.py --align
 |:---|:---|
 | `score.py` | Per-model quality table: `overall` (1 − CER), `cased`, `chrF`, `bowF1`, and the reading-order `gap`. `--aligned` adds block-aligned CER. |
 | `scoresheet.py` | Combined sheet — quality + cost + speed, one row per `ocr-results/` folder. `--csv` writes `scoresheet.md` / `scoresheet.csv`. |
+| `txt-2026-12/` | The reference as it was before the January 2027 corrections. `--gold txt-2026-12` on `score.py` or `scoresheet.py` reproduces older published scores. |
 | `score_order.py` | Word-level recall/precision + ordering-gap breakdown. |
+| `error_types.py` | Sorts every mistake into a type by rule (typo put right, misread, skipped, added, ...) and lists them. |
+| `error_rates.py` | Rates of each type per 10,000 words, by kind of print, and how often a system "corrects" what is printed. Results: [`docs/error-rates.md`](docs/error-rates.md). |
 | `run_newspaper_ocr.py` | Runner that drives the [`newspaper-ocr`](https://github.com/nealcaren/newspaper-ocr) pipeline over `images/`. |
 
 Metrics are designed to separate **recognition** from **reading order**: plain CER
