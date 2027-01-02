@@ -16,7 +16,7 @@ with no `_cost.json`. Scores are over the non-excluded pages (see newsbench.csv)
 """
 import argparse, csv as csvmod, json, re
 from pathlib import Path
-from score import (cer, cer_cased, chrf, bow_f1, word_error_kinds, load_text,
+from score import (cer, cer_cased, chrf, bow_f1, word_error_kinds, load_text, fill_unread,
                    load_tiers, load_excludes, REF, RESULTS)
 
 
@@ -92,6 +92,7 @@ def score_folder(folder: Path, tiers: dict, excludes: set, gold: Path = REF) -> 
             continue
         r = load_text(ref_file)
         h = load_text(hyp)
+        r = fill_unread(r, h)
         c = cer(r, h)
         allc.append(c)
         casedc.append(cer_cased(r, h))

@@ -1,19 +1,19 @@
 # Corrections of January 2027, with pictures
 
-The 44 places changed in the reference, and three left alone, each beside a crop of the page scan. A red line marks the place.
-These are rows `P001` to `P044` of [`gold-errata.csv`](gold-errata.csv). Earlier rounds have no pictures.
+The 46 places changed in the reference, each beside a crop of the page scan. A red line marks the place.
+These are rows `P001` to `P046` of [`gold-errata.csv`](gold-errata.csv). Earlier rounds have no pictures.
 
-## Undecided
+## Worn print, settled by a person
 
-The print is too worn to tell, so the reference is unchanged ([`reference-doubts.csv`](reference-doubts.csv)).
+A `?` is one letter nobody can read. Any letter there is scored as right.
 
-| Scan | Reference has | Could be | Why |
-|---|---|---|---|
-| <img src="errata-images/U001.jpg" width="480"> | 256 | 250 | last digit broken: 0 or 6<br>After "NS Sch Jessie Newell", page `mss3413201856-40` |
-| <img src="errata-images/U002.jpg" width="480"> | but | out | first letter worn: b or o<br>After "buyers continue light and", page `mss3413201856-40` |
-| <img src="errata-images/U003.jpg" width="480"> | lie | tie | first letter worn: l or t<br>After "now lies or did", page `mss3413201856-40` |
+| Row | Scan | Before | Now | In the text |
+|---|---|---|---|---|
+| P045 | <img src="errata-images/P045.jpg" width="480"> | but | ?ut | part of package buyers continue light, and <b>?ut</b> little improvement in the demand is looked f<br><i>first letter worn: 'but' or 'out'; any letter there is scored as right</i> |
+| P046 | <img src="errata-images/P046.jpg" width="480"> | lie | ?ie | w steamship OTTAWA, as she now lies, or did <b>?ie</b>, wrecked at Cap La Roche, opposite St. Jean<br><i>first letter worn: 'lie' or 'tie'; any letter there is scored as right</i> |
+| U001 | <img src="errata-images/U001.jpg" width="480"> | 256 | 256 (kept) | BARRINGTON, NS. Sch Jessie Newell—<b>256</b> bbls flour<br><i>last digit broken: 256 or 250</i> |
 
-## Corrected
+## Other corrections
 
 ### `mss3413201309-4`
 

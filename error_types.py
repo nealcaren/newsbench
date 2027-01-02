@@ -12,7 +12,7 @@
 boxes.jsonl has a line a box: {"id", "page", "gold", "reads": {"<reader>": text}}; gold2/boxes_for_types.py makes it.
 Needs rapidfuzz and wordfreq. error_rates.py turns the counts into rates.
 
-Left out: fractions, and places in docs/reference-doubts.csv, where the scan is too worn to decide. Kept apart as kind "cut": print that
+Left out: fractions. On NewsBench a letter nobody can read ("?ut") is right however it is read. Kept apart as kind "cut": print that
 runs off the scan, or that the boxes cut through (docs/error-areas.csv, which also marks the ads and market reports by line).
 
 Not word errors (reported apart):
@@ -43,7 +43,7 @@ from pathlib import Path
 from rapidfuzz.distance import OSA
 from wordfreq import zipf_frequency
 
-from score import dehyphenate
+from score import dehyphenate, fill_unread
 
 FORMAT = ["split", "order", "no box", "gold lacks"]
 TYPES = ["typo fixed", "respelled", "long s", "number", "filled in", "real word", "non-word", "skipped", "repeated", "stuck", "picture", "scraps", "added"]
@@ -352,7 +352,7 @@ def collect(a):
                         lines[i][n] = (gt[n][0], "\x01" in lt[j][1] or lines[i].get(n, (0, False))[1])
         for m, t in reads.items():
             if m not in names: names.append(m)
-            errs, k = sort_errors(gold, t, areas)
+            errs, k = sort_errors(gold if a.checked else fill_unread(gold, t), t, areas)
             if m == list(reads)[0]: size += k; a.sizes[i if not a.checked else i.split("-b")[0]] += k
             seen[m] += sum(k.values())
             got[m].append((errs, i))
@@ -362,10 +362,6 @@ def collect(a):
                     e["type"] = judged.get((i, e["print"], e["read"])) or judged.get(("", e["print"], e["read"])) or e["type"]
                 rows.append(e)
     rows = [e for e in rows if e["type"] != "leave out"]
-    if not a.checked:                                             # places where the scan shows the gold itself is wrong
-        doubts = {(r["page"], r["before"], r["reference"]) for r in csv.DictReader((Path(__file__).parent / "docs" / "reference-doubts.csv").open())}
-        bad = {(e["id"], e["at"]) for e in rows if (e["id"], e["before"], e["print"]) in doubts}
-        rows = [e for e in rows if (e["id"], e["at"]) not in bad or not e["print"]]
     if len(names) >= 4:
         lacks = defaultdict(set)
         for e in rows:

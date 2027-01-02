@@ -18,7 +18,7 @@
 | mineru-samebox | page_boxes.py | Same boxes | 0.964 | 0.929 | 0.977 | 0.969 | 0.005 | 2.7% | 1.7% | 1.9% | 0.00 | 19 |
 | lightonocr-samebox | page_boxes.py | Same boxes | 0.963 | 0.945 | 0.980 | 0.979 | 0.016 | 2.5% | 0.7% | 0.9% | 0.00 | 19 |
 | run-y8m-plain-glm | newspaper-ocr | YOLOv8m | 0.954 | 0.936 | 0.985 | 0.975 | 0.021 | 1.8% | 2.9% | 0.7% | 0.00 | 19 |
-| paddleocr-vl-samebox | page_boxes.py | Same boxes | 0.950 | 0.935 | 0.971 | 0.977 | 0.027 | 3.9% | 0.5% | 0.8% | 0.00 | 19 |
+| paddleocr-vl-samebox | page_boxes.py | Same boxes | 0.950 | 0.935 | 0.971 | 0.977 | 0.027 | 3.9% | 0.4% | 0.8% | 0.00 | 19 |
 | tesseract-samebox | page_boxes.py | Same boxes | 0.940 | 0.919 | 0.943 | 0.921 | -0.019 | 9.7% | 0.8% | 7.8% | 0.00 | 19 |
 | progmag-ppdoc-glm-repair | progmag-ocr | PaddleX | 0.937 | 0.920 | 0.961 | 0.969 | 0.032 | 4.6% | 0.5% | 0.6% | 0.00 | 19 |
 | deepseek-v4.1-flash | newspaper-ocr | PaddleX | 0.934 | 0.917 | 0.956 | 0.966 | 0.032 | 4.7% | 0.5% | 0.7% | 2.73 | 19 |
