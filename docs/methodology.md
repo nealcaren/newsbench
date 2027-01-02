@@ -122,7 +122,8 @@ Effect: complete systems' `overall` moves by 0.001 or less. The original volunte
 ### Third round of corrections (2027-01): NewsBench 1.0, corrected
 
 Rows `P001`–`P044` in [`gold-errata.csv`](gold-errata.csv), on seven pages; 38 of them are on
-two 1881 pages, `mss3413201856-23` and `-40`. Each was checked on an enlarged crop of the scan.
+two 1881 pages, `mss3413201856-23` and `-40`. Each was checked on an enlarged crop of the scan;
+[`gold-errata-images.md`](gold-errata-images.md) shows the crops beside the old and new text.
 
 - 37 wrong words or numbers (*marker* for *Market*, *23* for *25*), found where most of nine
   systems gave the same other reading. One of them keeps a printed misprint: the systems read
