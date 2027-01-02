@@ -5,7 +5,7 @@
 
 "num ber" or "num- ber" against "number" is one word split at a line end; "enormoussum" against "enormous sum" is two
 words run together. The joined form wins if it is a word, or if the pieces aren't (names). Where both are good ("every body", "everybody";
-"Silver smith", "Silversmith") the print could be either, so it is still asked. Long s is folded first ("own- er fhall").
+"any body", "anybody") the print could be either, so it is still asked. Long s is folded first ("mo- ther fhall").
 Writes <page>/hyphens.json, {"<place id>": <option number>}. These are formatting: tally.py counts no word error.
 """
 import json, re, sys
