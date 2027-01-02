@@ -98,14 +98,15 @@ def load_text(path) -> str:
     return dehyphenate(unicodedata.normalize("NFKC", text))
 
 
-# A letter nobody can read on the scan is a "?" joined to the letters after it ("?ut", "Al?o").
-_UNREAD = re.compile(r"\w*\?[\w?]*\w")
+# A letter nobody can read on the scan is a "?" joined to the letters after it ("?ut", "Al?o"),
+# or U+FFFD anywhere in a word, for a last letter, where "?" would be a question mark.
+_UNREAD = re.compile(r"\w*\?[\w?\ufffd]*\w|[\w?]*\ufffd[\w?\ufffd]*")
 _WORD = re.compile(r"[^\W_]+")
 
 
 def fill_unread(ref: str, hyp: str) -> str:
-    """Give each unreadable letter in the gold the letter the system wrote there, so any
-    reading of it is right. The system's word must fit the rest of the gold word and stand
+    """Give each unreadable letter in the gold what the system wrote there, so any
+    reading of it is right, and so is leaving it out. The system's word must fit the rest of the gold word and stand
     among the same neighbours; otherwise the gold word stays as it is."""
     if not _UNREAD.search(ref):
         return ref
@@ -113,11 +114,12 @@ def fill_unread(ref: str, hyp: str) -> str:
     low = [w[0].lower() for w in words]
 
     def fill(m):
-        fits = re.compile("".join(r"[^\W_]" if c == "?" else re.escape(c) for c in m[0]), re.I)
+        fits = re.compile("".join(r"[^\W_]?" if c in "?\ufffd" else re.escape(c) for c in m[0]), re.I)
         before = [w.lower() for w in _WORD.findall(ref[max(0, m.start() - 80):m.start()])[-3:]]
         after = [w.lower() for w in _WORD.findall(ref[m.end():m.end() + 80])[:3]]
         near = lambda j: (len(set(before) & set(low[max(0, j - 3):j])) + len(set(after) & set(low[j + 1:j + 4])))
-        best = max((j for j in range(len(words)) if fits.fullmatch(words[j][0])), key=near, default=None)
+        best = max((j for j in range(len(words)) if fits.fullmatch(words[j][0])),
+                   key=lambda j: (near(j), len(words[j][0])), default=None)
         return m[0] if best is None or near(best) < 2 else words[best][0]
 
     return _UNREAD.sub(fill, ref)

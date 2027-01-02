@@ -5,7 +5,7 @@ These are rows `P001` to `P046` of [`gold-errata.csv`](gold-errata.csv). Earlier
 
 ## Worn print, settled by a person
 
-A `?` is one letter nobody can read. Any letter there is scored as right.
+A `?` is one letter nobody can read. Any letter there, or none, is scored as right.
 
 | Row | Scan | Before | Now | In the text |
 |---|---|---|---|---|

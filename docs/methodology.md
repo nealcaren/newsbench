@@ -140,7 +140,8 @@ One more suspected number, 256 or 250, was read by a person as 256, as the gold 
 **Unreadable letters.** A `?` joined to the letters after it stands for one letter that can't be
 read. Before scoring, `fill_unread` in `score.py` puts in the letter the system wrote, if its
 word fits the rest and stands among the same neighbours. So *but* and *out* are both right, and
-a system that wrote neither still loses the word.
+so is *ut*, which leaves out what can't be read; a system that wrote none of these loses the word.
+U+FFFD (`�`) does the same anywhere in a word, for a last letter, where a `?` is a question mark.
 
 Effect: no system's `overall` moves by more than 0.0001 or its `bowF1` by more than 0.0003, and
 the order of the score sheet doesn't change. The earlier reference is kept in `txt-2026-12/` and
