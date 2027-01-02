@@ -13,6 +13,9 @@ here each run of words is looked for anywhere on the page, longest first. Lower 
   jumps      breaks in order inside a hand-drawn box, per 1,000 words (the order of the boxes isn't judged)
 Only pages with every question answered count. Print marked as can't be read, and fractions, are left out. A "?" letter
 takes any reading or none. A word split or joined differently is no error.
+
+--txt <folder> scores runs on NewsBench 1.0 the same way, in place of --page and --answers: each <id>.txt there is a page's
+reference. Ignore "jumps" then, since the whole page is one box.
 """
 import argparse, json, re, sys
 from collections import Counter, defaultdict
@@ -22,7 +25,7 @@ from pathlib import Path
 sys.path.insert(1, str(Path(__file__).resolve().parent.parent))
 from compare import tokens
 from fourth import put
-from score import fill_unread
+from score import fill_unread, load_text
 from score_pages import LETTER, letters
 
 SKIP = None
@@ -89,6 +92,8 @@ def compare(boxes, text):
                 continue
             if LETTER in x: x = fill_unread(f"{' '.join(w or '' for w in g[-3:])} {x}", text).split(" ", len(g[-3:]))[-1]
             k = ks(x); g += k; box += [n] * len(k)
+    if a_reference := next((x for _, q in boxes for x in q if isinstance(x, str) and "?" in x and len(boxes) == 1), None):
+        g = ks(fill_unread(a_reference, text)); box = [0] * len(g)           # NewsBench 1.0 types an unreadable letter as ?
     h = ks(text)
     size = sum(w is not SKIP for w in g)
     T, ug, uh = tiles(g, h)
@@ -157,10 +162,11 @@ KINDS = ("misread", "missed", "repeated", "added")
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--page", required=True, type=Path); ap.add_argument("--answers", required=True, type=Path)
+    ap.add_argument("--page", type=Path); ap.add_argument("--answers", type=Path); ap.add_argument("--txt", type=Path)
     ap.add_argument("--fixes", type=Path); ap.add_argument("--by-page", action="store_true"); ap.add_argument("--show")
     ap.add_argument("runs", nargs="+", type=Path); a = ap.parse_args()
-    pages, left = gold(a.page, a.answers, json.loads(a.fixes.read_text()) if a.fixes else None)
+    if not a.txt and not (a.page and a.answers): ap.error("give --page and --answers, or --txt")
+    pages, left = ({f.stem: [(f.stem, [load_text(f)])] for f in sorted(a.txt.glob("*.txt"))}, {}) if a.txt else gold(a.page, a.answers, json.loads(a.fixes.read_text()) if a.fixes else None)
     have = [p for p in pages if all((r / f"{p}.txt").exists() for r in a.runs)]
     print(len(have), "pages scored;", len(pages) - len(have), "finished pages missing from a run;", sum(v > 0 for v in left.values()), "pages with questions left\n")
     print("run".ljust(26), "  words", *(k.rjust(9) for k in ("errors",) + KINDS), "jumps/1000")

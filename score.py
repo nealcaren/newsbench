@@ -98,6 +98,33 @@ def load_text(path) -> str:
     return dehyphenate(unicodedata.normalize("NFKC", text))
 
 
+# A letter nobody can read on the scan is a "?" joined to the letters after it ("?ut", "Al?o"),
+# or U+FFFD anywhere in a word, for a last letter, where "?" would be a question mark.
+_UNREAD = re.compile(r"\w*\?[\w?\ufffd]*\w|[\w?]*\ufffd[\w?\ufffd]*")
+_WORD = re.compile(r"[^\W_]+")
+
+
+def fill_unread(ref: str, hyp: str) -> str:
+    """Give each unreadable letter in the gold what the system wrote there, so any
+    reading of it is right, and so is leaving it out. The system's word must fit the rest of the gold word and stand
+    among the same neighbours; otherwise the gold word stays as it is."""
+    if not _UNREAD.search(ref):
+        return ref
+    words = list(_WORD.finditer(hyp))
+    low = [w[0].lower() for w in words]
+
+    def fill(m):
+        fits = re.compile("".join(r"[^\W_]?" if c in "?\ufffd" else re.escape(c) for c in m[0]), re.I)
+        before = [w.lower() for w in _WORD.findall(ref[max(0, m.start() - 80):m.start()])[-3:]]
+        after = [w.lower() for w in _WORD.findall(ref[m.end():m.end() + 80])[:3]]
+        near = lambda j: (len(set(before) & set(low[max(0, j - 3):j])) + len(set(after) & set(low[j + 1:j + 4])))
+        best = max((j for j in range(len(words)) if fits.fullmatch(words[j][0])),
+                   key=lambda j: (near(j), len(words[j][0])), default=None)
+        return m[0] if best is None or near(best) < 2 else words[best][0]
+
+    return _UNREAD.sub(fill, ref)
+
+
 def cer(ref: str, hyp: str) -> float:
     r, h = norm(ref), norm(hyp)
     if not r:
@@ -221,6 +248,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--aligned", action="store_true",
                     help="add block-aligned CER column (slower, char-level order-removed)")
+    ap.add_argument("--gold", type=Path, default=REF,
+                    help="folder of reference texts; txt-2026-12 reproduces scores published before Jan 2027")
     args = ap.parse_args()
 
     tiers = load_tiers()
@@ -236,7 +265,7 @@ def main():
     for m in models:
         by = {t: [] for t in tier_names}
         allc, fs, bows, alns = [], [], [], []
-        for ref_file in sorted(REF.glob("*.txt")):
+        for ref_file in sorted(args.gold.glob("*.txt")):
             if ref_file.stem in excludes:
                 continue
             hyp_file = m / ref_file.name
@@ -244,6 +273,7 @@ def main():
                 continue
             rtext = load_text(ref_file)
             htext = load_text(hyp_file)
+            rtext = fill_unread(rtext, htext)
             allc.append(cer(rtext, htext))
             t = tiers.get(ref_file.stem, tier_names[0])
             by.setdefault(t, []).append(allc[-1])
