@@ -221,6 +221,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--aligned", action="store_true",
                     help="add block-aligned CER column (slower, char-level order-removed)")
+    ap.add_argument("--gold", type=Path, default=REF,
+                    help="folder of reference texts; txt-2026-12 reproduces scores published before Jan 2027")
     args = ap.parse_args()
 
     tiers = load_tiers()
@@ -236,7 +238,7 @@ def main():
     for m in models:
         by = {t: [] for t in tier_names}
         allc, fs, bows, alns = [], [], [], []
-        for ref_file in sorted(REF.glob("*.txt")):
+        for ref_file in sorted(args.gold.glob("*.txt")):
             if ref_file.stem in excludes:
                 continue
             hyp_file = m / ref_file.name

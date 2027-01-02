@@ -80,11 +80,11 @@ def display_name(name: str) -> str:
     return name
 
 
-def score_folder(folder: Path, tiers: dict, excludes: set) -> dict | None:
+def score_folder(folder: Path, tiers: dict, excludes: set, gold: Path = REF) -> dict | None:
     allc, fs, bows, casedc = [], [], [], []
     gw = mw = dw = nw = 0
     by = {}
-    for ref_file in sorted(REF.glob("*.txt")):
+    for ref_file in sorted(gold.glob("*.txt")):
         if ref_file.stem in excludes:
             continue
         hyp = folder / ref_file.name
@@ -145,11 +145,15 @@ def fmt(v, spec):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--csv", action="store_true", help="also write scoresheet.csv + scoresheet.md")
+    ap.add_argument("--gold", type=Path, default=REF,
+                    help="folder of reference texts; txt-2026-12 reproduces scores published before Jan 2027")
     args = ap.parse_args()
+    if args.csv and args.gold.resolve() != REF.resolve():
+        ap.error("--csv writes the published sheet, so it only works with the current reference in txt/")
 
     tiers, excludes = load_tiers(), load_excludes()
     rows = [r for f in sorted(RESULTS.glob("*"))
-            if f.is_dir() and not f.name.startswith("_") and (r := score_folder(f, tiers, excludes))]
+            if f.is_dir() and not f.name.startswith("_") and (r := score_folder(f, tiers, excludes, args.gold))]
     # Runs that skipped scored pages aren't comparable (they dodge the hardest ones), so
     # complete runs rank first and partial runs follow in their own block.
     full = max((r["n"] for r in rows), default=0)

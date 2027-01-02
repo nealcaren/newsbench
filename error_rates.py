@@ -12,8 +12,8 @@ Builds on error_types.py, which names the type of every mistake by rule. Here:
   3. traps (docs/trap-words.csv): words chosen from the reference alone where a reader may put right what is printed. The share copied as
      printed, put right, misread or left out. The count in table 1 can't show this, since it has no number of chances to divide by;
   4. phrases rewritten in other words (docs/rewrites.csv, picked by hand from the candidates of error_types.rewrites).
-A mistake is a place, however many words it covers. Fractions are left out. Places in docs/reference-doubts.csv, where the scan shows
-the reference is wrong, are not counted against anyone. Needs rapidfuzz, wordfreq, numpy.
+A mistake is a place, however many words it covers. Fractions are left out. Places in docs/reference-doubts.csv, where the scan is
+too worn to decide, are not counted against anyone. Needs rapidfuzz, wordfreq, numpy.
 """
 import argparse, csv
 from collections import Counter, defaultdict

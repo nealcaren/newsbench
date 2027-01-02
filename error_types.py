@@ -12,7 +12,7 @@
 boxes.jsonl has a line a box: {"id", "page", "gold", "reads": {"<reader>": text}}; gold2/boxes_for_types.py makes it.
 Needs rapidfuzz and wordfreq. error_rates.py turns the counts into rates.
 
-Left out: fractions, and places in docs/reference-doubts.csv, where the scan shows the gold is wrong. Kept apart as kind "cut": print that
+Left out: fractions, and places in docs/reference-doubts.csv, where the scan is too worn to decide. Kept apart as kind "cut": print that
 runs off the scan, or that the boxes cut through (docs/error-areas.csv, which also marks the ads and market reports by line).
 
 Not word errors (reported apart):
