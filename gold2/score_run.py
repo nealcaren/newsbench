@@ -157,6 +157,14 @@ def compare(boxes, text):
     return size, wrong, notes
 
 
+def mended(text):
+    """mss83434402-9.txt was saved as UTF-8 twice, so its "\u00a3" and dashes read as "\u00c2\u00a3" and "\u00e2\u20ac\u201d" """
+    def once(m):
+        try: return m[0].encode("cp1252").decode("utf-8")
+        except UnicodeError: return m[0]
+    return re.sub(r"[\u00c2\u00c3\u00e2][^\x00-\x7f]{1,2}", once, text)
+
+
 KINDS = ("misread", "missed", "repeated", "added")
 
 
@@ -166,7 +174,7 @@ def main():
     ap.add_argument("--fixes", type=Path); ap.add_argument("--by-page", action="store_true"); ap.add_argument("--show")
     ap.add_argument("runs", nargs="+", type=Path); a = ap.parse_args()
     if not a.txt and not (a.page and a.answers): ap.error("give --page and --answers, or --txt")
-    pages, left = ({f.stem: [(f.stem, [load_text(f)])] for f in sorted(a.txt.glob("*.txt"))}, {}) if a.txt else gold(a.page, a.answers, json.loads(a.fixes.read_text()) if a.fixes else None)
+    pages, left = ({f.stem: [(f.stem, [mended(load_text(f))])] for f in sorted(a.txt.glob("*.txt"))}, {}) if a.txt else gold(a.page, a.answers, json.loads(a.fixes.read_text()) if a.fixes else None)
     have = [p for p in pages if all((r / f"{p}.txt").exists() for r in a.runs)]
     print(len(have), "pages scored;", len(pages) - len(have), "finished pages missing from a run;", sum(v > 0 for v in left.values()), "pages with questions left\n")
     print("run".ljust(26), "  words", *(k.rjust(9) for k in ("errors",) + KINDS), "jumps/1000")
