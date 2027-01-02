@@ -156,6 +156,21 @@ Metrics reported per model in `ocr-results/`:
 | `bowF1` | bag-of-words F1 (page as a multiset of tokens) | **free** |
 | `gap` | `bowF1 − overall` = the reading-order / segmentation penalty | — |
 
+**Kinds of mistakes** (`error_types.py`, `error_rates.py`; results in `docs/error-rates.md`).
+Every place where a system differs from the gold is given one type by rule: a typo or old
+spelling put right, a word misread as another word or as a non-word, a wrong number, a
+completed word, print skipped, words repeated or added. Fractions are left out. Print that
+runs off the scan is kept apart (`docs/error-areas.csv`). Checks made on the scans, Jan 2027:
+
+- 179 places were opened because most of the nine models gave the same other reading. The
+  gold was wrong at 41. They are in `docs/reference-doubts.csv` and count against nobody.
+  The gold files have not been changed.
+- In 98 mistakes drawn at random, 10 were the gold's errors; 8 of those are among the 41.
+- `docs/trap-words.csv` lists misprints, old spellings, dialect and cut-off words picked
+  from the gold alone. Misprints the volunteers themselves put right are not in it.
+- `docs/rewrites.csv` lists phrases put in other words, picked by hand from candidates a rule
+  finds, so it is a lower bound.
+
 **Why more than one number.** Plain CER is a global sequence edit distance: a page whose
 words are all correct but whose articles are in the wrong order is penalised almost as
 hard as one that misread every word. `chrF` (local n-grams) and `bowF1` (order-free) stay
