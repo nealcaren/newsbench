@@ -17,11 +17,11 @@ def main():
     ap.add_argument("dirs", nargs="+", type=Path)
     a = ap.parse_args()
     load = lambda p, empty: json.loads(p.read_text()) if p.exists() else empty
-    data, pages, maps = [], [], {k: {} for k in ("marks", "settled", "fractions", "order")}
+    data, pages, maps = [], [], {k: {} for k in ("marks", "settled", "fractions", "order", "hyphens")}
     (a.out / "img").mkdir(parents=True)                         # a new folder, never over an old one
     for n, d in enumerate(a.dirs):
         mine = {k: load(d / f"{k}.json", {}) for k in maps}
-        rule = mine["settled"] | mine["fractions"] | mine["order"]
+        rule = mine["settled"] | mine["fractions"] | mine["order"] | mine["hyphens"]
         rows = load(d / "data.json", [])
         left = {r["id"]: sum("q" in x and x["q"] not in rule for x in r["text"]) for r in rows}
         ps = load(d / "pages.json", [])

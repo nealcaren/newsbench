@@ -6,7 +6,7 @@
 answers.jsonl has a line a patch: {"id": ..., "data": {"spots": ..., "check": ...}}, as the page saves them. The text a
 person chose or typed is right; places in settled.json are right as settled. A reader's errors in a box are the
 words it lacks or the words it has too many, whichever is more, wherever they stand, so two columns read in another
-order aren't errors. The last three numbers are what place-by-place edit distance adds: mostly order. Places that
+order aren't errors, and neither is a word split at a line end (hyphens.json). The last three numbers are what place-by-place edit distance adds: mostly order. Places that
 can't be read, and places with a fraction, are left out. Agreed words count as right for all three, so an error they
 share goes unseen. Prints "id words", errors for glm-ocr, qwen-plain and paddleocr-vl, and their order numbers, then
 how many spot-check passages with a planted error had that word changed back, and how many without one were changed.
@@ -37,6 +37,8 @@ def main():
     a = ap.parse_args()
     load = lambda p: json.loads(p.read_text()) if p.exists() else {}
     data, keys, settled = load(a.page / "data.json"), load(a.dir / "key.json"), load(a.page / "settled.json") | load(a.page / "order.json")
+    hyphens = load(a.page / "hyphens.json")       # one word or two: formatting, right for every reader
+    settled |= hyphens
     fractions = load(a.page / "fractions.json")   # never scored
     pages = (a.page / "pages.json").exists()
     got = {}
@@ -67,7 +69,9 @@ def main():
             right = words(s["text"]); n += len(right); gold.update(right)
             for o in k["spots"][x["q"]]["options"]:
                 for m in o["readers"]:
-                    if m in wrong:
+                    if m in wrong and x["q"] in hyphens:
+                        read[m].update(right)
+                    elif m in wrong:
                         wrong[m] += distance(right, words(o["text"])); read[m].update(words(o["text"]))
         else:
             free = [max(sum((gold - read[m]).values()), sum((read[m] - gold).values())) for m in MAIN]
