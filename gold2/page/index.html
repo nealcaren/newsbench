@@ -136,6 +136,9 @@ $('zoom').oninput=size;const ro=new ResizeObserver(()=>D.length&&size());ro.obse
  D=(await(await fetch('data.json')).json()).filter(d=>!SKIP.includes(d.id));
  try{const r=await fetch('pages.json');if(r.ok){P=await r.json();const by=Object.fromEntries(D.map(d=>[d.id,d]));D=P.flatMap(g=>[...g.ids.map((i,n)=>({...by[i],n:n+1,of:g.ids.length})),{...g,page:true}]);document.querySelector('h1').textContent='Newspaper page checker'}}catch{}
  try{const r=await fetch('marks.json');if(r.ok)M=await r.json()}catch{}
+ // words all readers agree on where the print looks like a misprint they put right: split the agreed text there
+ try{const r=await fetch('fourth.json');if(r.ok){const X=await r.json();for(const d of D)for(const e of[...(X[d.id]??[])].sort((a,b)=>b.i-a.i||b.at-a.at)){const t=d.text[e.i].t;
+  d.text.splice(e.i,1,...[{t:t.slice(0,e.at).trim()},{q:e.q,o:e.o,y:e.y},{t:t.slice(e.at+e.n).trim()}].filter(x=>x.t!==''));(M[d.id]??={})[e.q]={b:e.b}}}}catch{}
  try{const r=await fetch('packs.json');if(r.ok)K=await r.json()}catch{}
  try{const r=await fetch('settled.json');if(r.ok)R=await r.json()}catch{}
  for(const f of['fractions','order','hyphens'])try{const r=await fetch(f+'.json');if(r.ok)Object.assign(R,await r.json())}catch{} // null: left unsettled

@@ -16,6 +16,7 @@ from collections import Counter
 from pathlib import Path
 
 from compare import MAIN, key
+from fourth import put
 
 words = lambda text: [k for k in (key(w) for w in text.split()) if k]
 
@@ -47,7 +48,7 @@ def main():
             r = json.loads(l[l.index("{"):]); got[r["id"]] = r.get("data", r)
     shown = caught = touched = clean = other = 0
     print("id", "words", *MAIN, *(m + "-order" for m in MAIN))
-    for d in data:
+    for d in put(data, load(a.page / "fourth.json")):
         ans = got.get(d["id"])
         asks = [x for x in d["text"] if "q" in x and x["q"] not in settled and x["q"] not in fractions]
         if not ans and pages and not asks:
@@ -67,7 +68,7 @@ def main():
             if s.get("unreadable"):
                 continue
             right = words(s["text"]); n += len(right); gold.update(right)
-            for o in k["spots"][x["q"]]["options"]:
+            for o in k["spots"][x["q"]]["options"] if "agreed" not in x else [{"text": x["o"][x["agreed"]], "readers": MAIN}]:
                 for m in o["readers"]:
                     if m in wrong and x["q"] in hyphens:
                         read[m].update(right)

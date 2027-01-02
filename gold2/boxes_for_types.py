@@ -12,6 +12,8 @@ text is the gold for all three, so a mistake they share goes unseen. Boxes with 
 import argparse, json
 from pathlib import Path
 
+from fourth import put
+
 NAMES = dict(g="glm-ocr", q="qwen-plain", p="paddleocr-vl")
 
 
@@ -36,7 +38,7 @@ def main():
     begun = {i.rsplit("-b", 1)[0] for i, s in got.items() if s}
     n = out = 0
     with a.out.open("w") as f:
-        for d in load("data.json"):
+        for d in put(load("data.json"), load("fourth.json")):
             page = d["id"].rsplit("-b", 1)[0]
             if page not in begun: continue
             asks = [x for x in d["text"] if "q" in x and x["q"] not in rule and x["q"] not in fractions]
@@ -44,6 +46,8 @@ def main():
             if asks and not all(x["q"] in spots for x in asks): out += 1; continue
             gold, read = [], {m: [] for m in NAMES}
             for x in d["text"]:
+                if "agreed" in x:
+                    key[x["q"]] = ["gqp" if n == x["agreed"] else "" for n in range(len(x["o"]))]
                 if "t" in x:
                     gold.append(x["t"]); [r.append(x["t"]) for r in read.values()]; continue
                 s = spots.get(x["q"]) or ({"text": x["o"][rule[x["q"]]]} if rule.get(x["q"]) is not None else None)
