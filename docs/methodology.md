@@ -129,6 +129,8 @@ ocr-results/       one folder per system: <model-name>/<id>.txt
 run_newspaper_ocr.py   runner for the newspaper-ocr pipeline
 score.py           scorer (recognition + reading-order metrics)
 scoresheet.py      combined score sheet (quality + cost + speed), one row per folder
+chandra_bench.py   reads pages or a layout's boxes with Chandra OCR 2
+layout_bench.py    text files from newspaper-ocr layout-model runs
 score_order.py     detailed order-sensitive vs order-free word breakdown
 ```
 
@@ -193,6 +195,40 @@ $NPO run_newspaper_ocr.py --name glm-ocr-mlx --recognizer glm-ocr       # GLM-OC
 
 The detector defaults to `auto` (DocLayout-YOLO when installed, else PaddleX, else
 AS-YOLO). Install the recommended detector with `newspaper-ocr[doclayout]`.
+
+### Layout models: American Stories and YOLOv8m
+
+The four `run-*-glm` rows compare two layout models through `newspaper-ocr run` (v0.15.0) with
+GLM-OCR: American Stories (`run-as-*`) and
+[newsprint-layout-yolov8m](https://huggingface.co/NealCaren/newsprint-layout-yolov8m)
+(`run-y8m-*`, with `--weak-boxes`). `rules` adds `--join-boxes --gaps-first --mask-owned
+--read-mastheads`. `layout_bench.py` turned the output into text files.
+
+GLM-OCR wrote messages such as "The image provided is too blurry" for some blank margins: six
+boxes in each American Stories run and two in each YOLOv8m run. They are left in the text and count
+against the scores. The runs used `--no-words`, which also skips newspaper-ocr's own message removal.
+Without those boxes `overall` is 0.981 (`run-as-rules-glm`) and 0.984 (`run-y8m-rules-glm`), a
+difference that could be chance (+0.002 a page, 95% interval -0.0003 to +0.005).
+
+### newspaper-ocr 0.16.0 and Chandra OCR 2
+
+The `npo016-*` and `chandra2*` rows compare the 0.16.0 release, with GLM-OCR as the reader, to Chandra OCR 2. One
+reading each; the GPU job is `slurm/release_vs_chandra.sbatch`.
+
+- `npo016-doclayout-glm`: DocLayout-YOLO, the ordinary page pipeline.
+- `npo016-as-glm`: `newspaper-ocr run` as shipped (American Stories layout, word positions on).
+- `npo016-as-best-glm`, `npo016-y8m-best-glm`: with `--join-boxes --read-mastheads`; YOLOv8m also has `--weak-boxes`.
+- `chandra2-as-boxes`: the boxes of `npo016-as-glm` read by Chandra (`chandra_bench.py`, chandra-ocr 0.3.0,
+  vLLM 0.17.0). One of 549 boxes, a nearly blank page edge, was not read before the job's time limit.
+- `chandra2-wholepage` (shown as `chandra2`, region `none`): whole pages, Dec 11, 2026, with Chandra's layout prompt and
+  up to 28,000 output tokens (its default is 12,384). The log doesn't record the revision of the weights.
+  `slurm/clean_chandra_wholepage.py` made the text from the saved markdown.
+
+Chandra's descriptions of pictures are left out of both. Its averages are pulled down by a few failures. On whole pages it
+skipped most of mss3413201856-23 and mss3413201856-40 (0.203 and 0.100). On boxes it invented long passages for six
+short, clear headings, one of about 10,900 words (mss3413201417-25, overall -1.075). newspaper-ocr removes repeats and
+model messages after reading; Chandra's text had no such step beyond its client's own retries. Some of newspaper-ocr's
+options were chosen partly on these 19 pages.
 
 ### GLM-OCR on Apple Silicon (MLX)
 
