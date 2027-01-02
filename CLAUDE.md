@@ -88,7 +88,7 @@ scoresheet as not comparable.
 ## The gold is corrected — edit it carefully
 
 The scored pages' volunteer text was corrected against the scans (269 edits, Oct 2026;
-219 more, Dec 2026; 2 more, Jan 2027).
+219 more, Dec 2026).
 Every edit is in `docs/gold-errata.csv`; every candidate checked, including the ones where
 the gold was right, is in `docs/gold-audit.csv`. Rules for any further change:
 

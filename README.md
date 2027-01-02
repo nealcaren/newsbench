@@ -28,7 +28,7 @@ volunteer gold-standard transcription.
 
 Pages were verified by eye to be true full newspaper sheets and required to carry a
 long gold transcription (≥ ~1,900 words). Two pages whose volunteer gold covered only
-part of the page were completed from the scans, so all 19 are scored. 490 errors in three rounds (typos, modernized spellings,
+part of the page were completed from the scans, so all 19 are scored. 488 errors in two rounds (typos, modernized spellings,
 skipped lines, duplicated passages, words guessed where the scan shows nothing) were corrected against the scans to a diplomatic
 standard; each is listed in [docs/gold-errata.csv](docs/gold-errata.csv). See
 **[docs/methodology.md](docs/methodology.md)** for corpus selection, sourcing caveats,
